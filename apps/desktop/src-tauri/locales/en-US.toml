@@ -32,11 +32,16 @@ title = "Settings"
 
 [settings.theme]
 title = "Theme"
+label = "Theme"
 note = "Switch the UI theme. System follows the OS setting."
 
 [settings.language]
 title = "Language"
 note = "Switch the UI display language. System resolves from the OS language."
+
+[settings.hints]
+theme = "Theme: System follows the OS setting. You can also pin Light or Dark."
+language = "Language: Switch the UI display language. System resolves from the OS language."
 
 [migration]
 kicker = "Version 2.0.0"

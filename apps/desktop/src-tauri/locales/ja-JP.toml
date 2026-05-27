@@ -32,11 +32,16 @@ title = "Settings"
 
 [settings.theme]
 title = "テーマ"
+label = "テーマ"
 note = "UIの表示テーマを切り替えます。SystemはOS設定に従います。"
 
 [settings.language]
 title = "言語"
 note = "UI表示言語を切り替えます。Systemを選ぶとOSの言語設定から自動解決します。"
+
+[settings.hints]
+theme = "テーマ: SystemはOS設定に従います。Light/Darkに固定することもできます。"
+language = "言語: UI表示言語を切り替えます。SystemはOS言語から自動解決します。"
 
 [migration]
 kicker = "Version 2.0.0"

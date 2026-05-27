@@ -1095,11 +1095,7 @@ fn sync_app_settings(settings: AppSettings, state: State<RuntimeState>) -> Resul
  let mut config = AppConfig::load_or_default(&config_path).map_err(|error| format!("failed to load app settings: {error}"))?;
  config.runtime.theme_mode = normalize_theme_mode(&settings.theme_mode);
  config.runtime.locale = normalize_locale(&settings.locale);
- if config.runtime.locale.is_empty() {
-  i18n::apply_locale(&i18n::resolve_default_locale(&i18n::UN_I18N_STORE));
- } else {
-  i18n::apply_locale(&config.runtime.locale);
- }
+ apply_runtime_locale(&config.runtime.locale);
  config
   .save_to_path(&config_path)
   .map_err(|error| format!("failed to save app settings: {error}"))?;
@@ -1124,9 +1120,19 @@ fn normalize_locale(raw: &str) -> String {
  }
 }
 
+fn apply_runtime_locale(locale: &str) {
+ let normalized = normalize_locale(locale);
+ if normalized.is_empty() {
+  i18n::apply_locale(&i18n::resolve_default_locale(&i18n::UN_I18N_STORE));
+ } else {
+  i18n::apply_locale(&normalized);
+ }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
  let (config, config_path, config_upgrade_pending) = load_config_or_default();
+ apply_runtime_locale(&config.runtime.locale);
  let runtime_state = RuntimeState::new(&config, config_path, config_upgrade_pending);
 
  #[cfg(target_os = "windows")]
@@ -1145,7 +1151,6 @@ pub fn run() {
  };
 
  spawn_runtime_loop(runtime_state.shared.clone(), config);
- i18n::apply_locale(&i18n::resolve_default_locale(&i18n::UN_I18N_STORE));
 
  tauri::Builder::default()
   .manage(runtime_state)

@@ -2,6 +2,8 @@
   import { onMount } from "svelte";
   import { _ } from "svelte-i18n";
   import { setUiLocale } from "@usagi.network/un-i18n-svelte";
+  import LanguageSettingsCard from "./lib/LanguageSettingsCard.svelte";
+  import ThemeSettingsCard from "./lib/ThemeSettingsCard.svelte";
   import {
     getAppSettings,
     getAvailableLocales,
@@ -287,6 +289,7 @@
       : appSettings.themeMode;
   $: if (typeof document !== "undefined") {
     document.documentElement.dataset.theme = effectiveTheme;
+    document.documentElement.dataset.themeMode = appSettings.themeMode;
   }
   const updatedAtLabel = () =>
     snapshot.updatedAtMs <= 0
@@ -367,12 +370,6 @@
     return "light";
   }
 
-  function localeLabel(locale: string): string {
-    if (locale === "ja-JP") return "日本語 (ja-JP)";
-    if (locale === "en-US") return "English (en-US)";
-    return locale;
-  }
-
   async function loadAppSettings() {
     try {
       const result = await getAppSettings();
@@ -414,8 +411,7 @@
     void setAppSetting("themeMode", mode);
   }
 
-  function onLocaleChange(event: Event) {
-    const next = (event.currentTarget as HTMLSelectElement).value;
+  function setLocale(next: string) {
     void setAppSetting("locale", next);
     if (next === "") {
       void resolveDefaultLocale().then((tag) => setUiLocale(tag));
@@ -2910,51 +2906,15 @@
       <section id="section-settings" class="deck-section settings-panel">
         <h2>{$_("settings.title")}</h2>
         <div class="settings-grid">
-          <article class="settings-card">
-            <h3>{$_("settings.theme.title")}</h3>
-            <p class="hint">{$_("settings.theme.note")}</p>
-            <div class="segmented-control" aria-label={$_("settings.theme.title")}>
-              <button
-                type="button"
-                class:active={appSettings.themeMode === "system"}
-                on:click={() => setThemeMode("system")}
-              >
-                {$_("theme.system")}
-              </button>
-              <button
-                type="button"
-                class:active={appSettings.themeMode === "light"}
-                on:click={() => setThemeMode("light")}
-              >
-                {$_("theme.light")}
-              </button>
-              <button
-                type="button"
-                class:active={appSettings.themeMode === "dark"}
-                on:click={() => setThemeMode("dark")}
-              >
-                {$_("theme.dark")}
-              </button>
-            </div>
-          </article>
-
-          <article class="settings-card">
-            <h3>{$_("settings.language.title")}</h3>
-            <p class="hint">{$_("settings.language.note")}</p>
-            <label class="setting-row" for="ui-locale">
-              <span>{$_("language.label")}</span>
-              <select
-                id="ui-locale"
-                value={appSettings.locale}
-                on:change={onLocaleChange}
-              >
-                <option value="">{$_("language.system_option")}</option>
-                {#each availableLocales as tag (tag)}
-                  <option value={tag}>{localeLabel(tag)}</option>
-                {/each}
-              </select>
-            </label>
-          </article>
+          <ThemeSettingsCard
+            mode={appSettings.themeMode}
+            onSetThemeMode={setThemeMode}
+          />
+          <LanguageSettingsCard
+            {appSettings}
+            {availableLocales}
+            onSetLocale={setLocale}
+          />
         </div>
       </section>
 
