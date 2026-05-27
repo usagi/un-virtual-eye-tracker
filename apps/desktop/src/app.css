@@ -91,14 +91,15 @@ body {
 }
 
 .brand-mark {
- width: 38px;
- height: 38px;
+ width: 44px;
+ height: 44px;
+ margin-block: -3px;
  border: 1px solid rgba(74, 224, 215, 0.45);
  border-radius: 10px;
  background:
   radial-gradient(circle at 32% 28%, rgba(74, 224, 215, 0.18), transparent 44%),
   rgba(5, 18, 30, 0.96);
- padding: 5px;
+ padding: 2px;
  object-fit: contain;
 }
 
