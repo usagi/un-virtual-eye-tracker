@@ -26,8 +26,8 @@ recalibrate = "キャリブレーション"
 [status]
 input_connected = "入力接続済み"
 input_waiting = "入力待機中"
-live_send_on = "送信ON"
-live_send_off = "送信OFF"
+live_send_on = "送信中"
+live_send_off = "送信停止"
 confidence = "信頼度 %{value}%"
 updated = "更新 %{value}"
 
@@ -60,7 +60,7 @@ pitch_out = "Pitch out"
 
 [runtime]
 title = "ランタイム制御"
-live_send = "ライブ送信"
+live_send = "送信"
 input_source = "入力ソース"
 output_backend = "出力バックエンド"
 clutch_shortcut = "クラッチショートカット"
@@ -121,9 +121,9 @@ label = "言語"
 system_option = "System"
 
 [nav]
-pose_axis = "Live Pose / Axis"
+pose_axis = "Live & Tune"
 pose = "Live Pose"
-pose_summary = "Yaw / Pitch"
+pose_summary = "Pose / Ranges"
 axis = "Axis Tuning"
 axis_summary = "Ranges"
 runtime = "Runtime"

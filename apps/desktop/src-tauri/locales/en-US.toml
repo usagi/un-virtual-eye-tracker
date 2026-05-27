@@ -26,8 +26,8 @@ recalibrate = "Calibration"
 [status]
 input_connected = "Input connected"
 input_waiting = "Input waiting"
-live_send_on = "Live send on"
-live_send_off = "Live send off"
+live_send_on = "Sending"
+live_send_off = "Send stopped"
 confidence = "Confidence %{value}%"
 updated = "Updated %{value}"
 
@@ -60,7 +60,7 @@ pitch_out = "Pitch out"
 
 [runtime]
 title = "Runtime Controls"
-live_send = "Live Send"
+live_send = "Send"
 input_source = "Input Source"
 output_backend = "Output Backend"
 clutch_shortcut = "Clutch Shortcut"
@@ -121,9 +121,9 @@ label = "Language"
 system_option = "System"
 
 [nav]
-pose_axis = "Live Pose / Axis"
+pose_axis = "Live & Tune"
 pose = "Live Pose"
-pose_summary = "Yaw / Pitch"
+pose_summary = "Pose / Ranges"
 axis = "Axis Tuning"
 axis_summary = "Ranges"
 runtime = "Runtime"

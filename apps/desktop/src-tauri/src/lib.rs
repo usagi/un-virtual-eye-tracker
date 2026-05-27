@@ -294,232 +294,111 @@ struct AppSettings {
 
 impl RuntimeSnapshot {
  fn from_config(config: &AppConfig, config_upgrade_pending: bool) -> Self {
-  let restore = config.runtime.persist_session_settings;
   Self {
    input_connected: false,
-   output_enabled: if restore { config.output.enabled } else { true },
+   output_enabled: config.output.enabled,
    output_clutch_engaged: true,
    output_clutch_hotkey: config.runtime.hotkey_toggle.clone(),
    output_clutch_hotkey_mode: config.runtime.clutch_hotkey_mode,
-   persist_session_settings: restore,
+   persist_session_settings: true,
    paused: false,
-   input_source: if restore { config.input.source } else { InputSource::default() },
+   input_source: config.input.source,
    vmc_osc_port: config.input.vmc_osc_port,
-   unmf_z_key: if restore {
-    config.input.input_unmf_z_key()
-   } else {
-    InputConfig::default().input_unmf_z_key()
-   },
-   unmf_z_topic_mode: if restore {
-    config.input.unmf_z_topic_mode
-   } else {
-    InputConfig::default().unmf_z_topic_mode
-   },
-   vmc_osc_passthrough_enabled: if restore {
-    config.vmc_osc_passthrough.enabled
-   } else {
-    VmcOscPassthroughConfig::default().enabled
-   },
+   unmf_z_key: config.input.input_unmf_z_key(),
+   unmf_z_topic_mode: config.input.unmf_z_topic_mode,
+   vmc_osc_passthrough_enabled: config.vmc_osc_passthrough.enabled,
    vmc_osc_passthrough_mode: config.vmc_osc_passthrough.mode,
-   vmc_osc_passthrough_targets: if restore {
-    config.vmc_osc_passthrough.targets.clone()
-   } else {
-    VmcOscPassthroughConfig::default().targets
-   },
-   output_backend: if restore {
-    config.output.backend
-   } else {
-    OutputBackendKind::default()
-   },
-   output_send_filter_mode: if restore {
-    config.output.send_filter.mode
-   } else {
-    OutputSendFilterMode::default()
-   },
-   output_send_filter_process_names: if restore {
-    config.output.send_filter.process_names.clone()
-   } else {
-    Vec::new()
-   },
-   output_send_filter_allowed: if restore {
-    matches!(config.output.send_filter.mode, OutputSendFilterMode::Unrestricted)
-   } else {
-    true
-   },
+   vmc_osc_passthrough_targets: config.vmc_osc_passthrough.targets.clone(),
+   output_backend: config.output.backend,
+   output_send_filter_mode: config.output.send_filter.mode,
+   output_send_filter_process_names: config.output.send_filter.process_names.clone(),
+   output_send_filter_allowed: matches!(config.output.send_filter.mode, OutputSendFilterMode::Unrestricted),
    output_send_filter_active_process: None,
-   yaw_pos_output_multiplier: if restore {
-    config
-     .mapping
-     .yaw_pos_output_multiplier
-     .clamp(AXIS_OUTPUT_RANGE_MIN, AXIS_OUTPUT_RANGE_MAX)
-   } else {
-    1.0
-   },
-   yaw_neg_output_multiplier: if restore {
-    config
-     .mapping
-     .yaw_neg_output_multiplier
-     .clamp(AXIS_OUTPUT_RANGE_MIN, AXIS_OUTPUT_RANGE_MAX)
-   } else {
-    1.0
-   },
-   pitch_pos_output_multiplier: if restore {
-    config
-     .mapping
-     .pitch_pos_output_multiplier
-     .clamp(AXIS_OUTPUT_RANGE_MIN, AXIS_OUTPUT_RANGE_MAX)
-   } else {
-    1.0
-   },
-   pitch_neg_output_multiplier: if restore {
-    config
-     .mapping
-     .pitch_neg_output_multiplier
-     .clamp(AXIS_OUTPUT_RANGE_MIN, AXIS_OUTPUT_RANGE_MAX)
-   } else {
-    1.0
-   },
-   yaw_pos_input_deadzone: if restore {
-    config
-     .mapping
-     .yaw_pos_input_deadzone
-     .clamp(AXIS_INPUT_DEADZONE_MIN, AXIS_INPUT_DEADZONE_MAX)
-   } else {
-    0.0
-   },
-   yaw_neg_input_deadzone: if restore {
-    config
-     .mapping
-     .yaw_neg_input_deadzone
-     .clamp(AXIS_INPUT_DEADZONE_MIN, AXIS_INPUT_DEADZONE_MAX)
-   } else {
-    0.0
-   },
-   pitch_pos_input_deadzone: if restore {
-    config
-     .mapping
-     .pitch_pos_input_deadzone
-     .clamp(AXIS_INPUT_DEADZONE_MIN, AXIS_INPUT_DEADZONE_MAX)
-   } else {
-    0.0
-   },
-   pitch_neg_input_deadzone: if restore {
-    config
-     .mapping
-     .pitch_neg_input_deadzone
-     .clamp(AXIS_INPUT_DEADZONE_MIN, AXIS_INPUT_DEADZONE_MAX)
-   } else {
-    0.0
-   },
-   yaw_pos_input_range_end: if restore {
-    config
-     .mapping
-     .yaw_pos_input_range_end
-     .clamp(AXIS_INPUT_DEADZONE_MIN, AXIS_INPUT_DEADZONE_MAX)
-   } else {
-    1.0
-   },
-   yaw_neg_input_range_end: if restore {
-    config
-     .mapping
-     .yaw_neg_input_range_end
-     .clamp(AXIS_INPUT_DEADZONE_MIN, AXIS_INPUT_DEADZONE_MAX)
-   } else {
-    1.0
-   },
-   pitch_pos_input_range_end: if restore {
-    config
-     .mapping
-     .pitch_pos_input_range_end
-     .clamp(AXIS_INPUT_DEADZONE_MIN, AXIS_INPUT_DEADZONE_MAX)
-   } else {
-    1.0
-   },
-   pitch_neg_input_range_end: if restore {
-    config
-     .mapping
-     .pitch_neg_input_range_end
-     .clamp(AXIS_INPUT_DEADZONE_MIN, AXIS_INPUT_DEADZONE_MAX)
-   } else {
-    1.0
-   },
-   yaw_pos_output_range_start: if restore {
-    config
-     .mapping
-     .yaw_pos_output_range_start
-     .clamp(AXIS_OUTPUT_RANGE_MIN, AXIS_OUTPUT_RANGE_MAX)
-   } else {
-    0.0
-   },
-   yaw_neg_output_range_start: if restore {
-    config
-     .mapping
-     .yaw_neg_output_range_start
-     .clamp(AXIS_OUTPUT_RANGE_MIN, AXIS_OUTPUT_RANGE_MAX)
-   } else {
-    0.0
-   },
-   pitch_pos_output_range_start: if restore {
-    config
-     .mapping
-     .pitch_pos_output_range_start
-     .clamp(AXIS_OUTPUT_RANGE_MIN, AXIS_OUTPUT_RANGE_MAX)
-   } else {
-    0.0
-   },
-   pitch_neg_output_range_start: if restore {
-    config
-     .mapping
-     .pitch_neg_output_range_start
-     .clamp(AXIS_OUTPUT_RANGE_MIN, AXIS_OUTPUT_RANGE_MAX)
-   } else {
-    0.0
-   },
-   ets2_relative_angular_velocity_deg_per_sec: if restore {
-    config
-     .mapping
-     .ets2_relative_angular_velocity_deg_per_sec
-     .clamp(ETS2_RELATIVE_ANGULAR_VELOCITY_MIN, ETS2_RELATIVE_ANGULAR_VELOCITY_MAX)
-   } else {
-    MappingConfig::default().ets2_relative_angular_velocity_deg_per_sec
-   },
-   ets2_relative_accumulation_reset_enabled: if restore {
-    config.mapping.ets2_relative_accumulation_reset_enabled
-   } else {
-    false
-   },
-   ets2_relative_accumulation_reset_timeout_secs: if restore {
-    config.mapping.ets2_relative_accumulation_reset_timeout_secs.clamp(
-     ETS2_RELATIVE_ACCUMULATION_RESET_TIMEOUT_MIN,
-     ETS2_RELATIVE_ACCUMULATION_RESET_TIMEOUT_MAX,
-    )
-   } else {
-    MappingConfig::default().ets2_relative_accumulation_reset_timeout_secs
-   },
-   ets2_relative_auto_return_angular_velocity_deg_per_sec: if restore {
-    config
-     .mapping
-     .ets2_relative_auto_return_angular_velocity_deg_per_sec
-     .clamp(ETS2_RELATIVE_ANGULAR_VELOCITY_MIN, ETS2_RELATIVE_ANGULAR_VELOCITY_MAX)
-   } else {
-    MappingConfig::default().ets2_relative_auto_return_angular_velocity_deg_per_sec
-   },
-   spike_rejection_enabled: if restore {
-    config.input_filter.spike_rejection_enabled
-   } else {
-    false
-   },
-   invert_output_yaw: if restore { config.mapping.invert_output_yaw } else { false },
-   invert_output_pitch: if restore { config.mapping.invert_output_pitch } else { false },
-   output_easing_enabled: if restore { config.mapping.output_easing_enabled } else { true },
-   output_easing_alpha: if restore {
-    config
-     .mapping
-     .smoothing_alpha
-     .clamp(OUTPUT_EASING_ALPHA_MIN, OUTPUT_EASING_ALPHA_MAX)
-   } else {
-    0.18
-   },
+   yaw_pos_output_multiplier: config
+    .mapping
+    .yaw_pos_output_multiplier
+    .clamp(AXIS_OUTPUT_RANGE_MIN, AXIS_OUTPUT_RANGE_MAX),
+   yaw_neg_output_multiplier: config
+    .mapping
+    .yaw_neg_output_multiplier
+    .clamp(AXIS_OUTPUT_RANGE_MIN, AXIS_OUTPUT_RANGE_MAX),
+   pitch_pos_output_multiplier: config
+    .mapping
+    .pitch_pos_output_multiplier
+    .clamp(AXIS_OUTPUT_RANGE_MIN, AXIS_OUTPUT_RANGE_MAX),
+   pitch_neg_output_multiplier: config
+    .mapping
+    .pitch_neg_output_multiplier
+    .clamp(AXIS_OUTPUT_RANGE_MIN, AXIS_OUTPUT_RANGE_MAX),
+   yaw_pos_input_deadzone: config
+    .mapping
+    .yaw_pos_input_deadzone
+    .clamp(AXIS_INPUT_DEADZONE_MIN, AXIS_INPUT_DEADZONE_MAX),
+   yaw_neg_input_deadzone: config
+    .mapping
+    .yaw_neg_input_deadzone
+    .clamp(AXIS_INPUT_DEADZONE_MIN, AXIS_INPUT_DEADZONE_MAX),
+   pitch_pos_input_deadzone: config
+    .mapping
+    .pitch_pos_input_deadzone
+    .clamp(AXIS_INPUT_DEADZONE_MIN, AXIS_INPUT_DEADZONE_MAX),
+   pitch_neg_input_deadzone: config
+    .mapping
+    .pitch_neg_input_deadzone
+    .clamp(AXIS_INPUT_DEADZONE_MIN, AXIS_INPUT_DEADZONE_MAX),
+   yaw_pos_input_range_end: config
+    .mapping
+    .yaw_pos_input_range_end
+    .clamp(AXIS_INPUT_DEADZONE_MIN, AXIS_INPUT_DEADZONE_MAX),
+   yaw_neg_input_range_end: config
+    .mapping
+    .yaw_neg_input_range_end
+    .clamp(AXIS_INPUT_DEADZONE_MIN, AXIS_INPUT_DEADZONE_MAX),
+   pitch_pos_input_range_end: config
+    .mapping
+    .pitch_pos_input_range_end
+    .clamp(AXIS_INPUT_DEADZONE_MIN, AXIS_INPUT_DEADZONE_MAX),
+   pitch_neg_input_range_end: config
+    .mapping
+    .pitch_neg_input_range_end
+    .clamp(AXIS_INPUT_DEADZONE_MIN, AXIS_INPUT_DEADZONE_MAX),
+   yaw_pos_output_range_start: config
+    .mapping
+    .yaw_pos_output_range_start
+    .clamp(AXIS_OUTPUT_RANGE_MIN, AXIS_OUTPUT_RANGE_MAX),
+   yaw_neg_output_range_start: config
+    .mapping
+    .yaw_neg_output_range_start
+    .clamp(AXIS_OUTPUT_RANGE_MIN, AXIS_OUTPUT_RANGE_MAX),
+   pitch_pos_output_range_start: config
+    .mapping
+    .pitch_pos_output_range_start
+    .clamp(AXIS_OUTPUT_RANGE_MIN, AXIS_OUTPUT_RANGE_MAX),
+   pitch_neg_output_range_start: config
+    .mapping
+    .pitch_neg_output_range_start
+    .clamp(AXIS_OUTPUT_RANGE_MIN, AXIS_OUTPUT_RANGE_MAX),
+   ets2_relative_angular_velocity_deg_per_sec: config
+    .mapping
+    .ets2_relative_angular_velocity_deg_per_sec
+    .clamp(ETS2_RELATIVE_ANGULAR_VELOCITY_MIN, ETS2_RELATIVE_ANGULAR_VELOCITY_MAX),
+   ets2_relative_accumulation_reset_enabled: config.mapping.ets2_relative_accumulation_reset_enabled,
+   ets2_relative_accumulation_reset_timeout_secs: config.mapping.ets2_relative_accumulation_reset_timeout_secs.clamp(
+    ETS2_RELATIVE_ACCUMULATION_RESET_TIMEOUT_MIN,
+    ETS2_RELATIVE_ACCUMULATION_RESET_TIMEOUT_MAX,
+   ),
+   ets2_relative_auto_return_angular_velocity_deg_per_sec: config
+    .mapping
+    .ets2_relative_auto_return_angular_velocity_deg_per_sec
+    .clamp(ETS2_RELATIVE_ANGULAR_VELOCITY_MIN, ETS2_RELATIVE_ANGULAR_VELOCITY_MAX),
+   spike_rejection_enabled: config.input_filter.spike_rejection_enabled,
+   invert_output_yaw: config.mapping.invert_output_yaw,
+   invert_output_pitch: config.mapping.invert_output_pitch,
+   output_easing_enabled: config.mapping.output_easing_enabled,
+   output_easing_alpha: config
+    .mapping
+    .smoothing_alpha
+    .clamp(OUTPUT_EASING_ALPHA_MIN, OUTPUT_EASING_ALPHA_MAX),
    look_yaw_norm: 0.0,
    look_pitch_norm: 0.0,
    look_yaw_norm_raw: 0.0,
@@ -1411,7 +1290,11 @@ fn spawn_runtime_loop(shared: Arc<Mutex<RuntimeShared>>, config: AppConfig) {
   let mut last_frame_at = Instant::now();
   let mut forced_idle_output = false;
 
-  if let Err(error) = output_layer.set_enabled(config.output.enabled) {
+  let initial_output_live = {
+   let guard = shared.lock().expect("runtime state lock");
+   guard.desired_output_enabled && !guard.desired_paused && guard.desired_output_clutch_engaged
+  };
+  if let Err(error) = output_layer.set_enabled(initial_output_live) {
    set_snapshot_error(&shared, format!("output init failed: {error}"));
   }
 

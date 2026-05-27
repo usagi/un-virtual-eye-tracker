@@ -35,7 +35,6 @@
     setOutputClutchHotkeyMode,
     setOutputEasing,
     setOutputEnabled,
-    setPersistSessionSettings,
     setOutputSendFilter,
     setSpikeRejectionEnabled,
     syncAppSettings,
@@ -1266,13 +1265,6 @@
     setLiveSendEnabled((event.currentTarget as HTMLInputElement).checked);
   }
 
-  function onPersistSessionSettingsToggle(event: Event) {
-    const enabled = (event.currentTarget as HTMLInputElement).checked;
-    void applyAction(`Set persist session settings=${enabled}`, () =>
-      setPersistSessionSettings(enabled),
-    );
-  }
-
   function onInputSourceChange(event: Event) {
     const source = (event.currentTarget as HTMLSelectElement)
       .value as InputSource;
@@ -1705,11 +1697,13 @@
               : $_("state.send_blocked")}
           </p>
           <span>{outputBackendLabel()}</span>
+          {#if snapshot.outputSendFilterActiveProcess}
           <span
             >{$_("cards.active_process", {
-              values: { value: snapshot.outputSendFilterActiveProcess ?? "-" },
+              values: { value: snapshot.outputSendFilterActiveProcess },
             })}</span
           >
+          {/if}
         </article>
 
         <article class="status-card">
@@ -1860,17 +1854,6 @@
       {#if activeSection === "runtime"}
       <section id="section-runtime" class="deck-section runtime-panel">
         <h2>{$_("runtime.title")}</h2>
-
-        <div class="toggle-stack">
-          <label class="switch">
-            <input
-              type="checkbox"
-              checked={snapshot.persistSessionSettings}
-              on:change={onPersistSessionSettingsToggle}
-            />
-            <span>終了時/起動時に設定値を保持/復元する</span>
-          </label>
-        </div>
 
         <div class="field-grid">
           <div class="control">
