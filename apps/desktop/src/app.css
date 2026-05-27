@@ -344,15 +344,30 @@ body {
  text-anchor: middle;
 }
 
-.diagram-head-shell {
- fill: rgba(17, 52, 76, 0.92);
- stroke: rgba(126, 196, 218, 0.62);
- stroke-width: 1.5;
+.diagram-guide-label {
+ fill: rgba(147, 168, 188, 0.72);
+ font-size: 8px;
+ font-family: var(--mono);
+ text-anchor: middle;
 }
 
-.diagram-eye {
- fill: #d7f6ff;
- opacity: 0.86;
+.diagram-unit-box {
+ fill: none;
+ stroke: rgba(135, 174, 200, 0.34);
+ stroke-width: 1;
+ stroke-dasharray: 3 5;
+}
+
+.diagram-input-deadzone {
+ fill: rgba(229, 129, 129, 0.16);
+ stroke: rgba(229, 129, 129, 0.7);
+ stroke-width: 1.2;
+}
+
+.diagram-output-limit {
+ fill: rgba(74, 224, 215, 0.08);
+ stroke: rgba(74, 224, 215, 0.62);
+ stroke-width: 1.2;
 }
 
 .diagram-ray {
@@ -393,6 +408,37 @@ body {
  grid-template-rows: repeat(9, auto);
  gap: 7px;
  align-content: center;
+}
+
+.diagram-legend-row {
+ display: flex;
+ flex-wrap: wrap;
+ gap: 8px;
+ color: var(--ink-soft);
+ font-size: 11px;
+}
+
+.diagram-legend-row span {
+ display: inline-flex;
+ align-items: center;
+ gap: 5px;
+}
+
+.legend-box {
+ width: 12px;
+ height: 8px;
+ border-radius: 2px;
+ display: inline-block;
+}
+
+.legend-box.deadzone {
+ background: rgba(229, 129, 129, 0.18);
+ border: 1px solid rgba(229, 129, 129, 0.7);
+}
+
+.legend-box.output-limit {
+ background: rgba(74, 224, 215, 0.1);
+ border: 1px solid rgba(74, 224, 215, 0.62);
 }
 
 .readout-row {

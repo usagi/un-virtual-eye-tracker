@@ -267,13 +267,25 @@
   };
   const DIAGRAM_CENTER_X = 120;
   const DIAGRAM_CENTER_Y = 120;
-  const DIAGRAM_AXIS_RADIUS = 72;
+  const DIAGRAM_AXIS_RADIUS = 96;
   const diagramX = (yaw: number, radius = DIAGRAM_AXIS_RADIUS) =>
     DIAGRAM_CENTER_X + clampNorm(yaw) * radius;
   const diagramY = (pitch: number, radius = DIAGRAM_AXIS_RADIUS) =>
     DIAGRAM_CENTER_Y - clampNorm(pitch) * radius;
   const diagramRayPath = (yaw: number, pitch: number) =>
     `M ${DIAGRAM_CENTER_X} ${DIAGRAM_CENTER_Y} C ${DIAGRAM_CENTER_X + clampNorm(yaw) * 28} ${DIAGRAM_CENTER_Y - clampNorm(pitch) * 28}, ${DIAGRAM_CENTER_X + clampNorm(yaw) * 52} ${DIAGRAM_CENTER_Y - clampNorm(pitch) * 52}, ${diagramX(yaw)} ${diagramY(pitch)}`;
+  const diagramRangeX = (negativeMagnitude: number, positiveMagnitude: number) =>
+    diagramX(-negativeMagnitude);
+  const diagramRangeY = (negativeMagnitude: number, positiveMagnitude: number) =>
+    diagramY(positiveMagnitude);
+  const diagramRangeWidth = (
+    negativeMagnitude: number,
+    positiveMagnitude: number,
+  ) => diagramX(positiveMagnitude) - diagramX(-negativeMagnitude);
+  const diagramRangeHeight = (
+    negativeMagnitude: number,
+    positiveMagnitude: number,
+  ) => diagramY(-negativeMagnitude) - diagramY(positiveMagnitude);
   const inputEndpointLabel = () => {
     if (snapshot.inputSource === "unmf_z") {
       return `${snapshot.unmfZKey}/v1${snapshot.unmfZTopicMode === "frame" ? "" : "/**"}`;
@@ -1532,13 +1544,33 @@
               <line x1="48" y1="168" x2="192" y2="168" class="diagram-subgrid-line" />
               <line x1="72" y1="48" x2="72" y2="192" class="diagram-subgrid-line" />
               <line x1="168" y1="48" x2="168" y2="192" class="diagram-subgrid-line" />
+              <rect x="24" y="24" width="192" height="192" class="diagram-unit-box" />
+              <rect
+                x={diagramRangeX(snapshot.yawNegOutputMultiplier, snapshot.yawPosOutputMultiplier)}
+                y={diagramRangeY(snapshot.pitchNegOutputMultiplier, snapshot.pitchPosOutputMultiplier)}
+                width={diagramRangeWidth(snapshot.yawNegOutputMultiplier, snapshot.yawPosOutputMultiplier)}
+                height={diagramRangeHeight(snapshot.pitchNegOutputMultiplier, snapshot.pitchPosOutputMultiplier)}
+                class="diagram-output-limit"
+              />
+              <rect
+                x={diagramRangeX(snapshot.yawNegInputDeadzone, snapshot.yawPosInputDeadzone)}
+                y={diagramRangeY(snapshot.pitchNegInputDeadzone, snapshot.pitchPosInputDeadzone)}
+                width={diagramRangeWidth(snapshot.yawNegInputDeadzone, snapshot.yawPosInputDeadzone)}
+                height={diagramRangeHeight(snapshot.pitchNegInputDeadzone, snapshot.pitchPosInputDeadzone)}
+                class="diagram-input-deadzone"
+              />
               <text x="120" y="18" class="diagram-axis-label">Pitch +</text>
               <text x="120" y="226" class="diagram-axis-label">Pitch -</text>
               <text x="18" y="124" class="diagram-axis-label">Yaw -</text>
               <text x="222" y="124" class="diagram-axis-label">Yaw +</text>
-              <ellipse cx="120" cy="120" rx="44" ry="32" class="diagram-head-shell" />
-              <circle cx="102" cy="114" r="5" class="diagram-eye" />
-              <circle cx="138" cy="114" r="5" class="diagram-eye" />
+              <text x="72" y="136" class="diagram-guide-label">-0.5</text>
+              <text x="168" y="136" class="diagram-guide-label">+0.5</text>
+              <text x="34" y="136" class="diagram-guide-label">-1.0</text>
+              <text x="206" y="136" class="diagram-guide-label">+1.0</text>
+              <text x="127" y="74" class="diagram-guide-label">+0.5</text>
+              <text x="127" y="170" class="diagram-guide-label">-0.5</text>
+              <text x="127" y="30" class="diagram-guide-label">+1.0</text>
+              <text x="127" y="214" class="diagram-guide-label">-1.0</text>
               <path
                 d={diagramRayPath(snapshot.lookYawNormRaw, snapshot.lookPitchNormRaw)}
                 class="diagram-ray raw"
@@ -1566,6 +1598,10 @@
             <div class="readout-row">
               <span>Input</span>
               <strong>{inputEndpointLabel()}</strong>
+            </div>
+            <div class="diagram-legend-row">
+              <span><i class="legend-box deadzone"></i>Input deadzone</span>
+              <span><i class="legend-box output-limit"></i>Output cap</span>
             </div>
             <div class="readout-row">
               <span>Yaw raw</span>
