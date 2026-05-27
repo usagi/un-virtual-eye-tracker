@@ -293,9 +293,16 @@
       : "Pitch native";
   const jumpToSection = (section: AppSection) => {
     activeSection = section;
-    document
-      .getElementById(`section-${section}`)
-      ?.scrollIntoView({ behavior: "smooth", block: "start" });
+    const scrollRoot = document.querySelector<HTMLElement>(".control-column");
+    const target = document.getElementById(`section-${section}`);
+    if (!scrollRoot || !target) {
+      return;
+    }
+
+    const rootTop = scrollRoot.getBoundingClientRect().top;
+    const targetTop = target.getBoundingClientRect().top;
+    const nextTop = scrollRoot.scrollTop + targetTop - rootTop - 10;
+    scrollRoot.scrollTo({ top: Math.max(0, nextTop), behavior: "smooth" });
   };
 
   const normalizeProcessName = (name: string): string | null => {
@@ -1414,7 +1421,7 @@
 <main class="shell">
   <header class="topbar">
     <div class="brand">
-      <img class="brand-mark" src="/favicon.svg" alt="" />
+      <img class="brand-mark" src="/src-tauri/icons/128x128.png" alt="" />
       <div>
         <h1>UNVET</h1>
         <p>Virtual Eye Tracker</p>

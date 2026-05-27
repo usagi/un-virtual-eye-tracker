@@ -261,6 +261,7 @@ body {
 }
 
 .deck-section {
+ scroll-margin-top: 10px;
  border: 1px solid var(--line);
  border-radius: 12px;
  background: var(--panel-elevated);
