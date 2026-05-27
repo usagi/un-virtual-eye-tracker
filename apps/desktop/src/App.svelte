@@ -1728,7 +1728,7 @@
       <section id="section-pose" class="deck-section pose-diagram-panel">
         <div class="diagram-head">
           <div>
-            <h2>{$_("nav.pose")}</h2>
+            <h2>{$_("nav.pose_axis")}</h2>
             <p class="hint">{routeLabel()}</p>
           </div>
           <div class="diagram-pills">
