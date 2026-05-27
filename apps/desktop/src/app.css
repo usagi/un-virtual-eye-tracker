@@ -427,6 +427,14 @@ body {
  align-items: stretch;
 }
 
+.pose-diagram-column {
+ min-width: 0;
+ display: grid;
+ justify-items: center;
+ align-content: start;
+ gap: 8px;
+}
+
 .pose-diagram-stage {
  min-width: 0;
  width: min(100%, 292px);
@@ -961,8 +969,9 @@ textarea {
  border-radius: 9px;
  background: linear-gradient(145deg, #0f7b98, #0e6b8d);
  color: #e5feff;
- font-size: 12px;
- padding: 5px 10px;
+ font-size: 13px;
+ font-weight: 800;
+ padding: 8px 18px;
  width: fit-content;
  cursor: pointer;
 }

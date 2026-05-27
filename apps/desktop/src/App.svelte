@@ -1735,70 +1735,72 @@
             <span class={`pill ${snapshot.active ? "ok" : "warn"}`}>
               {snapshot.active ? $_("state.tracking") : $_("state.idle")}
             </span>
-            <button class="recalibrate" disabled={busy} on:click={onRecalibrate}
-              >{$_("actions.recalibrate")}</button
-            >
           </div>
         </div>
 
         <div class="pose-diagram-grid">
-          <div class="pose-diagram-stage" aria-label="Yaw and Pitch pose diagram">
-            <svg viewBox="0 0 240 240" preserveAspectRatio="xMidYMid meet" role="img">
-              <title>Live yaw and pitch diagram</title>
-              <line x1="24" y1="120" x2="216" y2="120" class="diagram-grid-line" />
-              <line x1="120" y1="24" x2="120" y2="216" class="diagram-grid-line" />
-              <line x1="48" y1="72" x2="192" y2="72" class="diagram-subgrid-line" />
-              <line x1="48" y1="168" x2="192" y2="168" class="diagram-subgrid-line" />
-              <line x1="72" y1="48" x2="72" y2="192" class="diagram-subgrid-line" />
-              <line x1="168" y1="48" x2="168" y2="192" class="diagram-subgrid-line" />
-              <rect x="24" y="24" width="192" height="192" class="diagram-unit-box" />
-              <rect
-                x={diagramRangeX(snapshot.yawNegOutputMultiplier, snapshot.yawPosOutputMultiplier)}
-                y={diagramRangeY(snapshot.pitchNegOutputMultiplier, snapshot.pitchPosOutputMultiplier)}
-                width={diagramRangeWidth(snapshot.yawNegOutputMultiplier, snapshot.yawPosOutputMultiplier)}
-                height={diagramRangeHeight(snapshot.pitchNegOutputMultiplier, snapshot.pitchPosOutputMultiplier)}
-                class="diagram-output-limit"
-              />
-              <rect
-                x={diagramRangeX(snapshot.yawNegInputDeadzone, snapshot.yawPosInputDeadzone)}
-                y={diagramRangeY(snapshot.pitchNegInputDeadzone, snapshot.pitchPosInputDeadzone)}
-                width={diagramRangeWidth(snapshot.yawNegInputDeadzone, snapshot.yawPosInputDeadzone)}
-                height={diagramRangeHeight(snapshot.pitchNegInputDeadzone, snapshot.pitchPosInputDeadzone)}
-                class="diagram-input-deadzone"
-              />
-              <text x="120" y="18" class="diagram-axis-label">Pitch +</text>
-              <text x="120" y="226" class="diagram-axis-label">Pitch -</text>
-              <text x="18" y="124" class="diagram-axis-label">Yaw -</text>
-              <text x="222" y="124" class="diagram-axis-label">Yaw +</text>
-              <text x="72" y="136" class="diagram-guide-label">-0.5</text>
-              <text x="168" y="136" class="diagram-guide-label">+0.5</text>
-              <text x="34" y="136" class="diagram-guide-label">-1.0</text>
-              <text x="206" y="136" class="diagram-guide-label">+1.0</text>
-              <text x="127" y="74" class="diagram-guide-label">+0.5</text>
-              <text x="127" y="170" class="diagram-guide-label">-0.5</text>
-              <text x="127" y="30" class="diagram-guide-label">+1.0</text>
-              <text x="127" y="214" class="diagram-guide-label">-1.0</text>
-              <path
-                d={diagramRayPath(snapshot.lookYawNormRaw, snapshot.lookPitchNormRaw)}
-                class="diagram-ray raw"
-              />
-              <path
-                d={diagramRayPath(snapshot.lookYawNorm, snapshot.lookPitchNorm)}
-                class="diagram-ray mapped"
-              />
-              <circle
-                cx={diagramX(snapshot.lookYawNormRaw)}
-                cy={diagramY(snapshot.lookPitchNormRaw)}
-                r="5"
-                class="diagram-point raw"
-              />
-              <circle
-                cx={diagramX(snapshot.lookYawNorm)}
-                cy={diagramY(snapshot.lookPitchNorm)}
-                r="7"
-                class="diagram-point mapped"
-              />
-            </svg>
+          <div class="pose-diagram-column">
+            <div class="pose-diagram-stage" aria-label="Yaw and Pitch pose diagram">
+              <svg viewBox="0 0 240 240" preserveAspectRatio="xMidYMid meet" role="img">
+                <title>Live yaw and pitch diagram</title>
+                <line x1="24" y1="120" x2="216" y2="120" class="diagram-grid-line" />
+                <line x1="120" y1="24" x2="120" y2="216" class="diagram-grid-line" />
+                <line x1="48" y1="72" x2="192" y2="72" class="diagram-subgrid-line" />
+                <line x1="48" y1="168" x2="192" y2="168" class="diagram-subgrid-line" />
+                <line x1="72" y1="48" x2="72" y2="192" class="diagram-subgrid-line" />
+                <line x1="168" y1="48" x2="168" y2="192" class="diagram-subgrid-line" />
+                <rect x="24" y="24" width="192" height="192" class="diagram-unit-box" />
+                <rect
+                  x={diagramRangeX(snapshot.yawNegOutputMultiplier, snapshot.yawPosOutputMultiplier)}
+                  y={diagramRangeY(snapshot.pitchNegOutputMultiplier, snapshot.pitchPosOutputMultiplier)}
+                  width={diagramRangeWidth(snapshot.yawNegOutputMultiplier, snapshot.yawPosOutputMultiplier)}
+                  height={diagramRangeHeight(snapshot.pitchNegOutputMultiplier, snapshot.pitchPosOutputMultiplier)}
+                  class="diagram-output-limit"
+                />
+                <rect
+                  x={diagramRangeX(snapshot.yawNegInputDeadzone, snapshot.yawPosInputDeadzone)}
+                  y={diagramRangeY(snapshot.pitchNegInputDeadzone, snapshot.pitchPosInputDeadzone)}
+                  width={diagramRangeWidth(snapshot.yawNegInputDeadzone, snapshot.yawPosInputDeadzone)}
+                  height={diagramRangeHeight(snapshot.pitchNegInputDeadzone, snapshot.pitchPosInputDeadzone)}
+                  class="diagram-input-deadzone"
+                />
+                <text x="120" y="18" class="diagram-axis-label">Pitch +</text>
+                <text x="120" y="226" class="diagram-axis-label">Pitch -</text>
+                <text x="18" y="124" class="diagram-axis-label">Yaw -</text>
+                <text x="222" y="124" class="diagram-axis-label">Yaw +</text>
+                <text x="72" y="136" class="diagram-guide-label">-0.5</text>
+                <text x="168" y="136" class="diagram-guide-label">+0.5</text>
+                <text x="34" y="136" class="diagram-guide-label">-1.0</text>
+                <text x="206" y="136" class="diagram-guide-label">+1.0</text>
+                <text x="127" y="74" class="diagram-guide-label">+0.5</text>
+                <text x="127" y="170" class="diagram-guide-label">-0.5</text>
+                <text x="127" y="30" class="diagram-guide-label">+1.0</text>
+                <text x="127" y="214" class="diagram-guide-label">-1.0</text>
+                <path
+                  d={diagramRayPath(snapshot.lookYawNormRaw, snapshot.lookPitchNormRaw)}
+                  class="diagram-ray raw"
+                />
+                <path
+                  d={diagramRayPath(snapshot.lookYawNorm, snapshot.lookPitchNorm)}
+                  class="diagram-ray mapped"
+                />
+                <circle
+                  cx={diagramX(snapshot.lookYawNormRaw)}
+                  cy={diagramY(snapshot.lookPitchNormRaw)}
+                  r="5"
+                  class="diagram-point raw"
+                />
+                <circle
+                  cx={diagramX(snapshot.lookYawNorm)}
+                  cy={diagramY(snapshot.lookPitchNorm)}
+                  r="7"
+                  class="diagram-point mapped"
+                />
+              </svg>
+            </div>
+            <button class="recalibrate" disabled={busy} on:click={onRecalibrate}
+              >{$_("actions.recalibrate")}</button
+            >
           </div>
 
           <div class="pose-readout">
