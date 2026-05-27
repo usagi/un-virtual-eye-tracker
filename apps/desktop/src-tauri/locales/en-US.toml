@@ -4,12 +4,117 @@ _version = 1
 # Keep keys mirrored with ja-JP.toml.
 
 [app]
+name = "UNVET"
 subtitle = "Virtual Eye Tracker"
+version_unknown = "Unknown"
 
 [theme]
 system = "System"
 light = "Light"
 dark = "Dark"
+system_title = "Following OS setting (currently %{theme})"
+override_title = "Theme override is saved"
+
+[actions]
+add = "Add"
+copy = "Copy"
+clear = "Clear"
+start_send = "Start Send"
+stop_send = "Stop Send"
+recalibrate = "Recalibrate Neutral Pose"
+
+[status]
+input_connected = "Input connected"
+input_waiting = "Input waiting"
+live_send_on = "Live send on"
+live_send_off = "Live send off"
+confidence = "Confidence %{value}%"
+updated = "Updated %{value}"
+
+[state]
+connected = "CONNECTED"
+waiting = "WAITING"
+send_allowed = "SEND ALLOWED"
+send_blocked = "SEND BLOCKED"
+active = "ACTIVE"
+idle = "IDLE"
+tracking = "TRACKING"
+
+[cards]
+input_link = "Input Link"
+output_backend = "Output Backend"
+tracking = "Tracking"
+active_process = "Active process: %{value}"
+
+[pose]
+input_type = "Input type"
+input_endpoint = "Input endpoint"
+input = "INPUT"
+output = "OUTPUT"
+input_deadzone = "Input deadzone"
+output_cap = "Output cap"
+yaw_raw = "Yaw raw"
+yaw_out = "Yaw out"
+pitch_raw = "Pitch raw"
+pitch_out = "Pitch out"
+
+[runtime]
+title = "Runtime Controls"
+live_send = "Live Send"
+input_source = "Input Source"
+output_backend = "Output Backend"
+clutch_shortcut = "Clutch Shortcut"
+clutch_shortcut_mode = "Clutch Shortcut Mode"
+clutch_mode_toggle = "Toggle ON/OFF"
+clutch_mode_press_on_release_off = "Press ON / release OFF"
+unmf_z_key = "UNMF/Z Key"
+unmf_z_topic_mode = "UNMF/Z Topic Mode"
+vmc_osc_udp_port = "VMC/OSC UDP Port"
+vmc_osc_passthrough = "VMC/OSC Passthrough"
+vmc_osc_passthrough_mode = "VMC/OSC Passthrough Mode"
+vmc_osc_passthrough_targets = "VMC/OSC Passthrough Targets (one host:port per line)"
+
+[axis]
+title = "Axis Tuning (Instant Apply)"
+input = "INPUT"
+output = "OUTPUT"
+pitch_pos = "Pitch+ (Up)"
+pitch_neg = "Pitch- (Down)"
+yaw_neg = "Yaw- (Left)"
+yaw_pos = "Yaw+ (Right)"
+direction = "Axis Direction"
+yaw_invert = "Yaw invert"
+pitch_invert = "Pitch invert"
+output_easing = "Output Easing"
+easing_enabled = "Easing enabled"
+alpha = "Alpha"
+ets2_relative = "ETS2 / ATS Relative"
+speed = "Speed"
+auto_return = "Auto return to center"
+timeout = "Timeout"
+return_speed = "Return speed"
+spike_rejection = "Input Spike Rejection"
+spike_rejection_enabled = "Spike rejection enabled"
+
+[filter]
+title = "Output Send Filter"
+mode = "Mode"
+allowed_process_names = "Allowed process names"
+no_processes = "No process names configured."
+add_running_process = "Add from running process"
+choose_process = "Choose process"
+add_manual_process = "Add manual process name"
+mode_unrestricted = "Unrestricted (always send)"
+mode_foreground_process = "Send only when foreground process matches"
+
+[logs]
+title = "Runtime logs"
+entries = "%{count} entries"
+empty = "No log entries yet."
+
+[errors]
+runtime_warning = "Runtime warning: %{message}"
+ui_action_failed = "UI action failed: %{message}"
 
 [language]
 label = "Language"
@@ -29,6 +134,7 @@ settings_summary = "Theme / Language"
 
 [settings]
 title = "Settings"
+subtitle = "Application display and language preferences"
 
 [settings.theme]
 title = "Theme"
@@ -42,6 +148,18 @@ note = "Switch the UI display language. System resolves from the OS language."
 [settings.hints]
 theme = "Theme: System follows the OS setting. You can also pin Light or Dark."
 language = "Language: Switch the UI display language. System resolves from the OS language."
+about = "About: check the app version, repository, and license."
+
+[settings.about]
+title = "About"
+app = "App"
+app_value = "U.N. Virtual Eye Tracker"
+version = "Version"
+repository = "Repository"
+repository_label = "usagi/un-virtual-eye-tracker"
+repository_url = "https://github.com/usagi/un-virtual-eye-tracker"
+license = "License"
+license_value = "MIT"
 
 [migration]
 kicker = "Version 2.0.0"

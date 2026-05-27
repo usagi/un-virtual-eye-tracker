@@ -1,5 +1,6 @@
 <script lang="ts">
   import { _ } from "svelte-i18n";
+  import { Monitor, Moon, Sun } from "@lucide/svelte";
   import type { ThemeMode } from "./runtime";
 
   export let mode: ThemeMode;
@@ -15,6 +16,7 @@
     class:active={mode === "system"}
     on:click={() => onChange("system")}
   >
+    <Monitor size={15} aria-hidden="true" />
     {$_("theme.system")}
   </button>
   <button
@@ -22,6 +24,7 @@
     class:active={mode === "light"}
     on:click={() => onChange("light")}
   >
+    <Sun size={15} aria-hidden="true" />
     {$_("theme.light")}
   </button>
   <button
@@ -29,6 +32,7 @@
     class:active={mode === "dark"}
     on:click={() => onChange("dark")}
   >
+    <Moon size={15} aria-hidden="true" />
     {$_("theme.dark")}
   </button>
 </div>

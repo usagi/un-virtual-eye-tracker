@@ -84,27 +84,6 @@ body {
   linear-gradient(150deg, #f4fbfd 0%, #eef6fa 72%, #e9f1f7 100%);
 }
 
-:root[data-theme="light"] .topbar,
-:root[data-theme="light"] .side-rail,
-:root[data-theme="light"] .console-column,
-:root[data-theme="light"] .log-panel {
- --ink: #d7e5f2;
- --ink-soft: #93a8bc;
- --panel-elevated: #0b1f33;
- --panel-subtle: #0e263d;
- --line: #173955;
- --line-strong: #245175;
- --warn: #e5aa66;
- --danger: #e58181;
- --ok: #76e0b5;
-}
-
-:root[data-theme="light"] .topbar,
-:root[data-theme="light"] .side-rail,
-:root[data-theme="light"] .console-column {
- color: var(--ink);
-}
-
 .topbar {
  position: relative;
  display: grid;
@@ -192,6 +171,68 @@ body {
 
 .header-actions {
  justify-content: flex-end;
+ flex-wrap: wrap;
+}
+
+.theme-switch {
+ display: inline-flex;
+ width: fit-content;
+ border: 1px solid var(--line);
+ border-radius: 9px;
+ overflow: hidden;
+ background: rgba(5, 18, 30, 0.72);
+}
+
+:root[data-theme="light"] .theme-switch {
+ background: rgba(232, 242, 247, 0.92);
+}
+
+.theme-switch button {
+ border: 0;
+ border-right: 1px solid var(--line);
+ padding: 7px 10px;
+ background: transparent;
+ color: var(--ink-soft);
+ font: inherit;
+ font-size: 12px;
+ display: inline-flex;
+ align-items: center;
+ gap: 5px;
+ cursor: pointer;
+}
+
+.theme-switch button:last-child {
+ border-right: 0;
+}
+
+.theme-switch button.active {
+ background: rgba(22, 196, 187, 0.22);
+ color: var(--ink);
+}
+
+:root[data-theme="light"] .shell {
+ background: rgba(255, 255, 255, 0.92);
+}
+
+:root[data-theme="light"] .topbar {
+ background:
+  linear-gradient(90deg, rgba(18, 157, 150, 0.12), transparent 34%, rgba(80, 142, 214, 0.12)),
+  rgba(247, 251, 253, 0.96);
+}
+
+:root[data-theme="light"] .side-rail {
+ background:
+  linear-gradient(180deg, rgba(18, 157, 150, 0.1), rgba(80, 142, 214, 0.08) 160px, transparent 340px),
+  rgba(239, 247, 251, 0.9);
+}
+
+:root[data-theme="light"] .side-rail button {
+ background: rgba(255, 255, 255, 0.78);
+}
+
+:root[data-theme="light"] .side-rail button:hover,
+:root[data-theme="light"] .side-rail button.active {
+ background: rgba(213, 238, 242, 0.86);
 }
 
 .workspace {
@@ -199,6 +240,10 @@ body {
  display: grid;
  grid-template-columns: 178px minmax(0, 1.2fr) minmax(320px, 0.78fr);
  overflow: hidden;
+}
+
+.settings-workspace {
+ grid-template-columns: 178px minmax(0, 1fr);
 }
 
 .side-rail {
@@ -222,11 +267,26 @@ body {
  background: rgba(9, 29, 46, 0.68);
  color: var(--ink-soft);
  display: grid;
- gap: 2px;
- align-content: center;
+ grid-template-columns: 20px minmax(0, 1fr);
+ gap: 8px;
+ align-items: center;
  justify-items: start;
  padding: 8px 10px;
  cursor: pointer;
+}
+
+.nav-icon {
+ display: inline-flex;
+ align-items: center;
+ justify-content: center;
+ color: var(--accent-strong);
+}
+
+.nav-text {
+ min-width: 0;
+ display: grid;
+ gap: 2px;
+ justify-items: start;
 }
 
 .side-rail button:hover,
@@ -577,6 +637,45 @@ body {
  order: 5;
 }
 
+.app-settings-view {
+ min-height: 0;
+ overflow: hidden;
+ padding: 12px;
+ display: grid;
+ grid-template-rows: auto minmax(0, 1fr);
+ gap: 10px;
+}
+
+.settings-page-head {
+ border: 1px solid var(--line);
+ border-radius: 12px;
+ background: var(--panel-elevated);
+ padding: 14px;
+}
+
+.settings-page-head h2,
+.settings-page-head p {
+ margin: 0;
+}
+
+.settings-page-head h2 {
+ font-size: 20px;
+}
+
+.settings-page-head p {
+ margin-top: 4px;
+ color: var(--ink-soft);
+ font-size: 13px;
+}
+
+.settings-scroll {
+ min-height: 0;
+ overflow: auto;
+ display: grid;
+ align-content: start;
+ gap: 10px;
+}
+
 .settings-grid {
  display: grid;
  grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -591,6 +690,10 @@ body {
  padding: 12px;
  display: grid;
  gap: 10px;
+}
+
+.settings-card--wide {
+ grid-column: 1 / -1;
 }
 
 :root[data-theme="light"] .settings-card {
@@ -631,6 +734,9 @@ body {
  font: inherit;
  font-size: 12px;
  cursor: pointer;
+ display: inline-flex;
+ align-items: center;
+ gap: 5px;
 }
 
 .segmented-control button:last-child {
@@ -640,6 +746,28 @@ body {
 .segmented-control button.active {
  background: rgba(22, 196, 187, 0.22);
  color: var(--ink);
+}
+
+.about-grid {
+ display: grid;
+ grid-template-columns: minmax(110px, auto) minmax(0, 1fr);
+ gap: 8px 14px;
+ margin: 0;
+ font-size: 13px;
+}
+
+.about-grid dt {
+ color: var(--ink-soft);
+}
+
+.about-grid dd {
+ margin: 0;
+ min-width: 0;
+ word-break: break-word;
+}
+
+.about-grid a {
+ color: var(--accent-strong);
 }
 
 .hint {
@@ -1095,16 +1223,34 @@ textarea {
  border-color: rgba(73, 212, 171, 0.45);
 }
 
+:root[data-theme="light"] .pill.ok {
+ color: #11785d;
+ background: rgba(21, 125, 96, 0.12);
+ border-color: rgba(21, 125, 96, 0.28);
+}
+
 .pill.warn {
  color: #ffd7a5;
  background: rgba(181, 120, 58, 0.2);
  border-color: rgba(221, 159, 101, 0.4);
 }
 
+:root[data-theme="light"] .pill.warn {
+ color: #905a16;
+ background: rgba(148, 97, 25, 0.12);
+ border-color: rgba(148, 97, 25, 0.28);
+}
+
 .pill.neutral {
  color: #c4d8ea;
  background: rgba(47, 92, 126, 0.24);
  border-color: rgba(83, 131, 166, 0.45);
+}
+
+:root[data-theme="light"] .pill.neutral {
+ color: #3d6680;
+ background: rgba(83, 131, 166, 0.14);
+ border-color: rgba(83, 131, 166, 0.32);
 }
 
 .error {
@@ -1187,6 +1333,10 @@ textarea {
  overflow: hidden;
 }
 
+:root[data-theme="light"] .log-panel {
+ background: rgba(247, 251, 253, 0.96);
+}
+
 .log-toolbar {
  display: flex;
  align-items: center;
@@ -1221,6 +1371,11 @@ textarea {
  padding: 8px;
  display: grid;
  gap: 7px;
+}
+
+:root[data-theme="light"] .log-list {
+ background: rgba(255, 255, 255, 0.78);
+ border-color: var(--line);
 }
 
 .log-list::-webkit-scrollbar {
@@ -1301,6 +1456,27 @@ textarea {
  line-height: 1.42;
  white-space: pre-wrap;
  word-break: break-word;
+}
+
+:root[data-theme="light"] .log-entry {
+ border-color: var(--line);
+ background: rgba(247, 251, 253, 0.92);
+}
+
+:root[data-theme="light"] .log-entry.warn {
+ background: rgba(255, 246, 232, 0.94);
+}
+
+:root[data-theme="light"] .log-entry.error {
+ background: rgba(255, 238, 240, 0.94);
+}
+
+:root[data-theme="light"] .log-meta {
+ color: var(--ink-soft);
+}
+
+:root[data-theme="light"] .log-message {
+ color: var(--ink);
 }
 
 @media (max-width: 1120px) {

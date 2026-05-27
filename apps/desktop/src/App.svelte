@@ -2,8 +2,15 @@
   import { onMount } from "svelte";
   import { _ } from "svelte-i18n";
   import { setUiLocale } from "@usagi.network/un-i18n-svelte";
-  import LanguageSettingsCard from "./lib/LanguageSettingsCard.svelte";
-  import ThemeSettingsCard from "./lib/ThemeSettingsCard.svelte";
+  import {
+    Activity,
+    Filter,
+    Gauge,
+    Settings,
+    SlidersHorizontal,
+  } from "@lucide/svelte";
+  import AppSettingsView from "./lib/AppSettingsView.svelte";
+  import ThemeModeSwitch from "./lib/ThemeModeSwitch.svelte";
   import {
     getAppSettings,
     getAvailableLocales,
@@ -62,10 +69,10 @@
 
   const OUTPUT_FILTER_MODES: Array<{
     value: OutputSendFilterMode;
-    label: string;
+    labelKey: string;
   }> = [
-    { value: "unrestricted", label: "制限なし（常時送信）" },
-    { value: "foreground_process", label: "前面プロセス一致時のみ送信" },
+    { value: "unrestricted", labelKey: "filter.mode_unrestricted" },
+    { value: "foreground_process", labelKey: "filter.mode_foreground_process" },
   ];
 
   const VMC_OSC_PASSTHROUGH_MODES: Array<{
@@ -79,11 +86,16 @@
     { value: "by_primary_source", label: "by_primary_source" },
   ];
 
-  const CLUTCH_HOTKEY_MODES: Array<{ value: ClutchHotkeyMode; label: string }> =
-    [
-      { value: "toggle", label: "ON/OFFトグル" },
-      { value: "press_on_release_off", label: "プレスON/リリースOFF" },
-    ];
+  const CLUTCH_HOTKEY_MODES: Array<{
+    value: ClutchHotkeyMode;
+    labelKey: string;
+  }> = [
+    { value: "toggle", labelKey: "runtime.clutch_mode_toggle" },
+    {
+      value: "press_on_release_off",
+      labelKey: "runtime.clutch_mode_press_on_release_off",
+    },
+  ];
 
   const EMPTY_SNAPSHOT: RuntimeSnapshot = {
     inputConnected: false,
@@ -159,31 +171,41 @@
     meta: boolean;
     key: string | null;
   };
-  type AppSection = "runtime" | "pose" | "axis" | "filter" | "settings";
+  type AppView = "control" | "settings";
+  type AppSection = "runtime" | "pose" | "axis" | "filter";
 
   const APP_SECTIONS: Array<{
     id: AppSection;
     labelKey: string;
     summaryKey: string;
+    icon: typeof Activity;
   }> = [
-    { id: "pose", labelKey: "nav.pose", summaryKey: "nav.pose_summary" },
-    { id: "axis", labelKey: "nav.axis", summaryKey: "nav.axis_summary" },
+    {
+      id: "pose",
+      labelKey: "nav.pose",
+      summaryKey: "nav.pose_summary",
+      icon: Activity,
+    },
+    {
+      id: "axis",
+      labelKey: "nav.axis",
+      summaryKey: "nav.axis_summary",
+      icon: SlidersHorizontal,
+    },
     {
       id: "runtime",
       labelKey: "nav.runtime",
       summaryKey: "nav.runtime_summary",
+      icon: Gauge,
     },
     {
       id: "filter",
       labelKey: "nav.filter",
       summaryKey: "nav.filter_summary",
-    },
-    {
-      id: "settings",
-      labelKey: "nav.settings",
-      summaryKey: "nav.settings_summary",
+      icon: Filter,
     },
   ];
+  const APP_VERSION = "2.0.0";
 
   const DEFAULT_APP_SETTINGS: AppSettings = {
     themeMode: "system",
@@ -239,6 +261,7 @@
   let unmfZKeyDraft = "un-motion/frame";
   let unmfZKeyDirty = false;
   let unmfZTopicModeDraft: UnmfZTopicMode = "frame";
+  let activeView: AppView = "control";
   let activeSection: AppSection = "pose";
 
   let vmcOscPassthroughEnabledDraft = false;
@@ -420,17 +443,20 @@
     }
   }
   const jumpToSection = (section: AppSection) => {
+    activeView = "control";
     activeSection = section;
-    const scrollRoot = document.querySelector<HTMLElement>(".control-column");
-    const target = document.getElementById(`section-${section}`);
-    if (!scrollRoot || !target) {
-      return;
-    }
+    window.requestAnimationFrame(() => {
+      const scrollRoot = document.querySelector<HTMLElement>(".control-column");
+      const target = document.getElementById(`section-${section}`);
+      if (!scrollRoot || !target) {
+        return;
+      }
 
-    const rootTop = scrollRoot.getBoundingClientRect().top;
-    const targetTop = target.getBoundingClientRect().top;
-    const nextTop = scrollRoot.scrollTop + targetTop - rootTop - 10;
-    scrollRoot.scrollTo({ top: Math.max(0, nextTop), behavior: "smooth" });
+      const rootTop = scrollRoot.getBoundingClientRect().top;
+      const targetTop = target.getBoundingClientRect().top;
+      const nextTop = scrollRoot.scrollTop + targetTop - rootTop - 10;
+      scrollRoot.scrollTo({ top: Math.max(0, nextTop), behavior: "smooth" });
+    });
   };
 
   const normalizeProcessName = (name: string): string | null => {
@@ -1595,69 +1621,110 @@
       <span>{inputSourceLabel()}</span>
       <span>{outputBackendLabel()}</span>
       <span class:warn={!snapshot.inputConnected}>
-        {snapshot.inputConnected ? "Input connected" : "Input waiting"}
+        {snapshot.inputConnected
+          ? $_("status.input_connected")
+          : $_("status.input_waiting")}
       </span>
       <span class:warn={!liveSendEnabled()}>
-        {liveSendEnabled() ? "Live send on" : "Live send off"}
+        {liveSendEnabled()
+          ? $_("status.live_send_on")
+          : $_("status.live_send_off")}
       </span>
-      <span>Confidence {confidencePercent()}%</span>
+      <span>{$_("status.confidence", { values: { value: confidencePercent() } })}</span>
     </div>
     <div class="header-actions">
-      <span class="meta-line">Updated {updatedAtLabel()}</span>
+      <ThemeModeSwitch
+        className="theme-switch"
+        mode={appSettings.themeMode}
+        title={appSettings.themeMode === "system"
+          ? $_("theme.system_title", { values: { theme: systemThemePreference } })
+          : $_("theme.override_title")}
+        ariaLabel={$_("settings.theme.label")}
+        onChange={setThemeMode}
+      />
+      <span class="meta-line"
+        >{$_("status.updated", { values: { value: updatedAtLabel() } })}</span
+      >
       <button
         type="button"
         class={`action ${liveSendEnabled() ? "ghost" : ""}`}
         disabled={busy}
         on:click={onLiveSendToggle}
       >
-        {liveSendEnabled() ? "Stop Send" : "Start Send"}
+        {liveSendEnabled() ? $_("actions.stop_send") : $_("actions.start_send")}
       </button>
     </div>
   </header>
 
-  <section class="workspace">
+  <section class={`workspace ${activeView === "settings" ? "settings-workspace" : ""}`}>
     <aside class="side-rail" aria-label="Primary navigation">
       {#each APP_SECTIONS as section}
         <button
           type="button"
-          class:active={activeSection === section.id}
+          class:active={activeView === "control" && activeSection === section.id}
           on:click={() => jumpToSection(section.id)}
         >
-          <strong>{$_(section.labelKey)}</strong>
-          <small>{$_(section.summaryKey)}</small>
+          <span class="nav-icon"><svelte:component this={section.icon} size={17} /></span>
+          <span class="nav-text">
+            <strong>{$_(section.labelKey)}</strong>
+            <small>{$_(section.summaryKey)}</small>
+          </span>
         </button>
       {/each}
+      <button
+        type="button"
+        class:active={activeView === "settings"}
+        on:click={() => (activeView = "settings")}
+      >
+        <span class="nav-icon"><Settings size={17} /></span>
+        <span class="nav-text">
+          <strong>{$_("nav.settings")}</strong>
+          <small>{$_("nav.settings_summary")}</small>
+        </span>
+      </button>
       <div class="rail-footer">
-        <span>{routeLabel()}</span>
+        <span>{activeView === "settings" ? $_("settings.title") : routeLabel()}</span>
       </div>
     </aside>
 
+    {#if activeView === "settings"}
+      <AppSettingsView
+        {appSettings}
+        {availableLocales}
+        appVersion={APP_VERSION}
+        onSetThemeMode={setThemeMode}
+        onSetLocale={setLocale}
+      />
+    {:else}
     <section class="control-column" aria-live="polite">
       <section class="status-grid">
         <article class="status-card">
-          <h2>Input Link</h2>
+          <h2>{$_("cards.input_link")}</h2>
           <p class={`pill ${snapshot.inputConnected ? "ok" : "warn"}`}>
-            {snapshot.inputConnected ? "Connected" : "Waiting"}
+            {snapshot.inputConnected ? $_("state.connected") : $_("state.waiting")}
           </p>
           <span>{inputSourceLabel()}</span>
         </article>
 
         <article class="status-card">
-          <h2>Output Backend</h2>
+          <h2>{$_("cards.output_backend")}</h2>
           <p class={`pill ${snapshot.outputSendFilterAllowed ? "ok" : "warn"}`}>
-            {snapshot.outputSendFilterAllowed ? "Send Allowed" : "Send Blocked"}
+            {snapshot.outputSendFilterAllowed
+              ? $_("state.send_allowed")
+              : $_("state.send_blocked")}
           </p>
           <span>{outputBackendLabel()}</span>
           <span
-            >Active process: {snapshot.outputSendFilterActiveProcess ??
-              "-"}</span
+            >{$_("cards.active_process", {
+              values: { value: snapshot.outputSendFilterActiveProcess ?? "-" },
+            })}</span
           >
         </article>
 
         <article class="status-card">
-          <h2>Tracking</h2>
+          <h2>{$_("cards.tracking")}</h2>
           <p class={`pill ${snapshot.active ? "ok" : "warn"}`}>
-            {snapshot.active ? "Active" : "Idle"}
+            {snapshot.active ? $_("state.active") : $_("state.idle")}
           </p>
           <span
             >Yaw {snapshot.lookYawNormRaw.toFixed(3)} → {snapshot.lookYawNorm.toFixed(
@@ -1675,12 +1742,12 @@
       <section id="section-pose" class="deck-section pose-diagram-panel">
         <div class="diagram-head">
           <div>
-            <h2>Live Pose</h2>
+            <h2>{$_("nav.pose")}</h2>
             <p class="hint">{routeLabel()}</p>
           </div>
           <div class="diagram-pills">
             <span class={`pill ${snapshot.active ? "ok" : "warn"}`}>
-              {snapshot.active ? "Tracking" : "Idle"}
+              {snapshot.active ? $_("state.tracking") : $_("state.idle")}
             </span>
             <span class="pill neutral">{pitchDirectionLabel()}</span>
           </div>
@@ -1748,44 +1815,44 @@
 
           <div class="pose-readout">
             <div class="readout-row">
-              <span>Input type</span>
+              <span>{$_("pose.input_type")}</span>
               <strong>{inputTransportLabel()}</strong>
             </div>
             <div class="readout-row">
-              <span>Input endpoint</span>
+              <span>{$_("pose.input_endpoint")}</span>
               <strong>{inputEndpointLabel()}</strong>
             </div>
             <div class="diagram-legend-row">
-              <span><i class="legend-line raw"></i>INPUT</span>
-              <span><i class="legend-line mapped"></i>OUTPUT</span>
+              <span><i class="legend-line raw"></i>{$_("pose.input")}</span>
+              <span><i class="legend-line mapped"></i>{$_("pose.output")}</span>
             </div>
             <div class="diagram-legend-row">
-              <span><i class="legend-box deadzone"></i>Input deadzone</span>
-              <span><i class="legend-box output-limit"></i>Output cap</span>
+              <span><i class="legend-box deadzone"></i>{$_("pose.input_deadzone")}</span>
+              <span><i class="legend-box output-limit"></i>{$_("pose.output_cap")}</span>
             </div>
             <div class="readout-row">
-              <span>Yaw raw</span>
+              <span>{$_("pose.yaw_raw")}</span>
               <strong>{signedValue(snapshot.lookYawNormRaw)}</strong>
             </div>
             <div class="axis-meter" aria-hidden="true">
               <span class="axis-meter-fill raw" style={axisBarStyle(snapshot.lookYawNormRaw)}></span>
             </div>
             <div class="readout-row">
-              <span>Yaw out</span>
+              <span>{$_("pose.yaw_out")}</span>
               <strong>{signedValue(snapshot.lookYawNorm)}</strong>
             </div>
             <div class="axis-meter" aria-hidden="true">
               <span class="axis-meter-fill mapped" style={axisBarStyle(snapshot.lookYawNorm)}></span>
             </div>
             <div class="readout-row">
-              <span>Pitch raw</span>
+              <span>{$_("pose.pitch_raw")}</span>
               <strong>{signedValue(snapshot.lookPitchNormRaw)}</strong>
             </div>
             <div class="axis-meter" aria-hidden="true">
               <span class="axis-meter-fill raw" style={axisBarStyle(snapshot.lookPitchNormRaw)}></span>
             </div>
             <div class="readout-row">
-              <span>Pitch out</span>
+              <span>{$_("pose.pitch_out")}</span>
               <strong>{signedValue(snapshot.lookPitchNorm)}</strong>
             </div>
             <div class="axis-meter" aria-hidden="true">
@@ -1796,7 +1863,7 @@
       </section>
 
       <section id="section-runtime" class="deck-section runtime-panel">
-        <h2>Runtime Controls</h2>
+        <h2>{$_("runtime.title")}</h2>
 
         <div class="toggle-stack">
           <label class="switch">
@@ -1805,7 +1872,7 @@
               checked={liveSendEnabled()}
               on:change={onLiveSendToggle}
             />
-            <span>Live Send</span>
+            <span>{$_("runtime.live_send")}</span>
           </label>
           <p class="hint">Clutch Shortcut: {snapshot.outputClutchHotkey}</p>
 
@@ -1821,7 +1888,7 @@
 
         <div class="field-grid">
           <div class="control">
-            <label for="input-source">Input Source</label>
+            <label for="input-source">{$_("runtime.input_source")}</label>
             <select
               id="input-source"
               value={snapshot.inputSource}
@@ -1834,7 +1901,7 @@
           </div>
 
           <div class="control">
-            <label for="output-backend">Output Backend</label>
+            <label for="output-backend">{$_("runtime.output_backend")}</label>
             <select
               id="output-backend"
               value={snapshot.outputBackend}
@@ -1848,7 +1915,7 @@
         </div>
 
         <div class="control compact">
-          <label for="clutch-hotkey-input">Clutch Shortcut</label>
+          <label for="clutch-hotkey-input">{$_("runtime.clutch_shortcut")}</label>
           <div class="row-inline">
             <input
               id="clutch-hotkey-input"
@@ -1869,21 +1936,21 @@
         </div>
 
         <div class="control compact">
-          <label for="clutch-hotkey-mode">Clutch Shortcut Mode</label>
+          <label for="clutch-hotkey-mode">{$_("runtime.clutch_shortcut_mode")}</label>
           <select
             id="clutch-hotkey-mode"
             value={snapshot.outputClutchHotkeyMode}
             on:change={onClutchHotkeyModeChange}
           >
             {#each CLUTCH_HOTKEY_MODES as option}
-              <option value={option.value}>{option.label}</option>
+              <option value={option.value}>{$_(option.labelKey)}</option>
             {/each}
           </select>
         </div>
 
         {#if snapshot.inputSource === "unmf_z"}
           <div class="control compact">
-            <label for="unmf-z-key-input">UNMF/Z Key</label>
+            <label for="unmf-z-key-input">{$_("runtime.unmf_z_key")}</label>
             <div class="row-inline">
               <input
                 id="unmf-z-key-input"
@@ -1905,7 +1972,7 @@
           </div>
 
           <div class="control compact">
-            <label for="unmf-z-topic-mode">UNMF/Z Topic Mode</label>
+            <label for="unmf-z-topic-mode">{$_("runtime.unmf_z_topic_mode")}</label>
             <select
               id="unmf-z-topic-mode"
               value={unmfZTopicModeDraft}
@@ -1920,7 +1987,7 @@
 
         {#if snapshot.inputSource === "vmc_osc"}
           <div class="control compact">
-            <label for="vmc-osc-port-input">VMC/OSC UDP Port</label>
+            <label for="vmc-osc-port-input">{$_("runtime.vmc_osc_udp_port")}</label>
             <div class="row-inline">
               <input
                 id="vmc-osc-port-input"
@@ -1950,7 +2017,7 @@
                 checked={vmcOscPassthroughEnabledDraft}
                 on:change={onVmcOscPassthroughEnabledToggle}
               />
-              <span>VMC / OSC Passthrough</span>
+              <span>{$_("runtime.vmc_osc_passthrough")}</span>
             </label>
             <p class="hint">
               受信したVMC/OSC UDP datagramを複数ターゲットへそのまま転送
@@ -1959,7 +2026,7 @@
 
           <div class="control compact">
             <label for="vmc-osc-passthrough-mode"
-              >VMC/OSC Passthrough Mode</label
+              >{$_("runtime.vmc_osc_passthrough_mode")}</label
             >
             <select
               id="vmc-osc-passthrough-mode"
@@ -1974,7 +2041,7 @@
 
           <div class="control compact">
             <label for="vmc-osc-passthrough-targets"
-              >VMC/OSC Passthrough Targets (one host:port per line)</label
+              >{$_("runtime.vmc_osc_passthrough_targets")}</label
             >
             <textarea
               id="vmc-osc-passthrough-targets"
@@ -2000,19 +2067,19 @@
         {/if}
 
         <button class="recalibrate" disabled={busy} on:click={onRecalibrate}
-          >Recalibrate Neutral Pose</button
+          >{$_("actions.recalibrate")}</button
         >
       </section>
 
       <section id="section-axis" class="deck-section telemetry-panel">
-        <h2>Axis Tuning (Instant Apply)</h2>
+        <h2>{$_("axis.title")}</h2>
 
         <div class="axis-grid">
           <article
             class={`axis-card pitch-pos ${axisIsActive(snapshot.lookPitchNormRaw, snapshot.pitchPosInputDeadzone, snapshot.pitchPosInputRangeEnd, "positive") ? "axis-active" : "axis-inactive"}`}
           >
             <div class="axis-head">
-              <span>Pitch+ (Up)</span>
+              <span>{$_("axis.pitch_pos")}</span>
               <output
                 >{snapshot.lookPitchNormRaw.toFixed(3)} → {snapshot.lookPitchNorm.toFixed(
                   3,
@@ -2020,7 +2087,7 @@
               >
             </div>
             <div class="axis-range-control">
-              <span class="axis-field-label">Input</span>
+              <span class="axis-field-label">{$_("axis.input")}</span>
               <div
                 class="axis-dual-range"
                 style={axisRangeStyle(
@@ -2084,7 +2151,7 @@
                     )}
                 />
               </div>
-              <span class="axis-field-label">Output</span>
+              <span class="axis-field-label">{$_("axis.output")}</span>
               <div
                 class="axis-dual-range"
                 style={axisRangeStyle(
@@ -2165,7 +2232,7 @@
             class={`axis-card yaw-neg ${axisIsActive(snapshot.lookYawNormRaw, snapshot.yawNegInputDeadzone, snapshot.yawNegInputRangeEnd, "negative") ? "axis-active" : "axis-inactive"}`}
           >
             <div class="axis-head">
-              <span>Yaw- (Left)</span>
+              <span>{$_("axis.yaw_neg")}</span>
               <output
                 >{snapshot.lookYawNormRaw.toFixed(3)} → {snapshot.lookYawNorm.toFixed(
                   3,
@@ -2173,7 +2240,7 @@
               >
             </div>
             <div class="axis-range-control">
-              <span class="axis-field-label">Input</span>
+              <span class="axis-field-label">{$_("axis.input")}</span>
               <div
                 class="axis-dual-range"
                 style={axisRangeStyle(
@@ -2236,7 +2303,7 @@
                     )}
                 />
               </div>
-              <span class="axis-field-label">Output</span>
+              <span class="axis-field-label">{$_("axis.output")}</span>
               <div
                 class="axis-dual-range"
                 style={axisRangeStyle(
@@ -2316,7 +2383,7 @@
             class={`axis-card yaw-pos ${axisIsActive(snapshot.lookYawNormRaw, snapshot.yawPosInputDeadzone, snapshot.yawPosInputRangeEnd, "positive") ? "axis-active" : "axis-inactive"}`}
           >
             <div class="axis-head">
-              <span>Yaw+ (Right)</span>
+              <span>{$_("axis.yaw_pos")}</span>
               <output
                 >{snapshot.lookYawNormRaw.toFixed(3)} → {snapshot.lookYawNorm.toFixed(
                   3,
@@ -2324,7 +2391,7 @@
               >
             </div>
             <div class="axis-range-control">
-              <span class="axis-field-label">Input</span>
+              <span class="axis-field-label">{$_("axis.input")}</span>
               <div
                 class="axis-dual-range"
                 style={axisRangeStyle(
@@ -2387,7 +2454,7 @@
                     )}
                 />
               </div>
-              <span class="axis-field-label">Output</span>
+              <span class="axis-field-label">{$_("axis.output")}</span>
               <div
                 class="axis-dual-range"
                 style={axisRangeStyle(
@@ -2467,7 +2534,7 @@
             class={`axis-card pitch-neg ${axisIsActive(snapshot.lookPitchNormRaw, snapshot.pitchNegInputDeadzone, snapshot.pitchNegInputRangeEnd, "negative") ? "axis-active" : "axis-inactive"}`}
           >
             <div class="axis-head">
-              <span>Pitch- (Down)</span>
+              <span>{$_("axis.pitch_neg")}</span>
               <output
                 >{snapshot.lookPitchNormRaw.toFixed(3)} → {snapshot.lookPitchNorm.toFixed(
                   3,
@@ -2475,7 +2542,7 @@
               >
             </div>
             <div class="axis-range-control">
-              <span class="axis-field-label">Input</span>
+              <span class="axis-field-label">{$_("axis.input")}</span>
               <div
                 class="axis-dual-range"
                 style={axisRangeStyle(
@@ -2538,7 +2605,7 @@
                     )}
                 />
               </div>
-              <span class="axis-field-label">Output</span>
+              <span class="axis-field-label">{$_("axis.output")}</span>
               <div
                 class="axis-dual-range"
                 style={axisRangeStyle(
@@ -2617,14 +2684,14 @@
 
         <div class="axis-advanced-grid">
           <article class="axis-advanced-card">
-            <h3>Axis Direction</h3>
+            <h3>{$_("axis.direction")}</h3>
             <label class="switch">
               <input
                 type="checkbox"
                 checked={invertYawDraft}
                 on:change={onInvertYawToggle}
               />
-              <span>Yaw invert</span>
+              <span>{$_("axis.yaw_invert")}</span>
             </label>
             <label class="switch">
               <input
@@ -2632,7 +2699,7 @@
                 checked={invertPitchDraft}
                 on:change={onInvertPitchToggle}
               />
-              <span>Pitch invert</span>
+              <span>{$_("axis.pitch_invert")}</span>
             </label>
             <p class="axis-caption">
               入力方向を反転します。Pitch が逆向きに感じる場合は Pitch invert
@@ -2641,17 +2708,17 @@
           </article>
 
           <article class="axis-advanced-card">
-            <h3>Output Easing</h3>
+            <h3>{$_("axis.output_easing")}</h3>
             <label class="switch">
               <input
                 type="checkbox"
                 checked={outputEasingEnabledDraft}
                 on:change={onOutputEasingEnabledToggle}
               />
-              <span>Easing enabled</span>
+              <span>{$_("axis.easing_enabled")}</span>
             </label>
             <div class="axis-editor">
-              <span class="axis-field-label">Alpha</span>
+              <span class="axis-field-label">{$_("axis.alpha")}</span>
               <input
                 id="output-easing-alpha-range"
                 class="axis-slider"
@@ -2684,11 +2751,11 @@
         </div>
 
         <article class="axis-advanced-card">
-          <h3>ETS2 / ATS Relative</h3>
+          <h3>{$_("axis.ets2_relative")}</h3>
           <div class="ets2-relative-grid">
             <div>
               <div class="axis-editor">
-                <span class="axis-field-label">Speed</span>
+                <span class="axis-field-label">{$_("axis.speed")}</span>
                 <input
                   id="ets2-relative-angular-velocity-range"
                   class="axis-slider"
@@ -2724,10 +2791,10 @@
                   disabled={snapshot.outputBackend !== "ets2_relative"}
                   on:change={onEts2RelativeAccumulationResetEnabledToggle}
                 />
-                <span>Auto return to center</span>
+                <span>{$_("axis.auto_return")}</span>
               </label>
               <div class="axis-editor">
-                <span class="axis-field-label">Timeout</span>
+                <span class="axis-field-label">{$_("axis.timeout")}</span>
                 <input
                   id="ets2-relative-accumulation-reset-timeout-range"
                   class="axis-slider"
@@ -2759,7 +2826,7 @@
                   : "自動センター復帰: OFF"}
               </p>
               <div class="axis-editor">
-                <span class="axis-field-label">Return speed</span>
+                <span class="axis-field-label">{$_("axis.return_speed")}</span>
                 <input
                   id="ets2-relative-auto-return-angular-velocity-range"
                   class="axis-slider"
@@ -2793,14 +2860,14 @@
         </article>
 
         <article class="axis-advanced-card">
-          <h3>Input Spike Rejection</h3>
+          <h3>{$_("axis.spike_rejection")}</h3>
           <label class="switch">
             <input
               type="checkbox"
               checked={spikeRejectionEnabledDraft}
               on:change={onSpikeRejectionEnabledToggle}
             />
-            <span>Spike rejection enabled</span>
+            <span>{$_("axis.spike_rejection_enabled")}</span>
           </label>
           <p class="axis-caption">
             トラッキング失敗時に原点へ戻るガタツキを抑制（MediaPipe / Warudo
@@ -2811,7 +2878,7 @@
 
       <section id="section-filter" class="deck-section filter-panel">
         <div class="filter-head">
-          <h2>Output Send Filter</h2>
+          <h2>{$_("filter.title")}</h2>
           <button
             type="button"
             class="action ghost"
@@ -2823,22 +2890,22 @@
         </div>
 
         <div class="control">
-          <label for="send-filter-mode">Mode</label>
+          <label for="send-filter-mode">{$_("filter.mode")}</label>
           <select
             id="send-filter-mode"
             value={snapshot.outputSendFilterMode}
             on:change={onFilterModeChange}
           >
             {#each OUTPUT_FILTER_MODES as option}
-              <option value={option.value}>{option.label}</option>
+              <option value={option.value}>{$_(option.labelKey)}</option>
             {/each}
           </select>
         </div>
 
         <div class="process-targets">
-          <p class="label-mini">Allowed process names</p>
+          <p class="label-mini">{$_("filter.allowed_process_names")}</p>
           {#if snapshot.outputSendFilterProcessNames.length === 0}
-            <p class="process-empty">No process names configured.</p>
+            <p class="process-empty">{$_("filter.no_processes")}</p>
           {:else}
             <div class="process-chip-list">
               {#each snapshot.outputSendFilterProcessNames as processName (processName)}
@@ -2858,7 +2925,7 @@
 
         <div class="process-add-row">
           <div class="control compact">
-            <label for="running-process-select">Add from running process</label>
+            <label for="running-process-select">{$_("filter.add_running_process")}</label>
             <div class="row-inline">
               <select
                 id="running-process-select"
@@ -2869,7 +2936,7 @@
                   ).value)}
               >
                 <option value="" disabled={runningProcesses.length > 0}
-                  >Choose process</option
+                  >{$_("filter.choose_process")}</option
                 >
                 {#each runningProcesses as processName}
                   <option value={processName}>{processName}</option>
@@ -2878,13 +2945,13 @@
               <button
                 type="button"
                 class="action"
-                on:click={onAddRunningProcess}>Add</button
+                on:click={onAddRunningProcess}>{$_("actions.add")}</button
               >
             </div>
           </div>
 
           <div class="control compact">
-            <label for="manual-process-name">Add manual process name</label>
+            <label for="manual-process-name">{$_("filter.add_manual_process")}</label>
             <div class="row-inline">
               <input
                 id="manual-process-name"
@@ -2896,47 +2963,38 @@
                     .value)}
               />
               <button type="button" class="action" on:click={onAddManualProcess}
-                >Add</button
+                >{$_("actions.add")}</button
               >
             </div>
           </div>
         </div>
       </section>
 
-      <section id="section-settings" class="deck-section settings-panel">
-        <h2>{$_("settings.title")}</h2>
-        <div class="settings-grid">
-          <ThemeSettingsCard
-            mode={appSettings.themeMode}
-            onSetThemeMode={setThemeMode}
-          />
-          <LanguageSettingsCard
-            {appSettings}
-            {availableLocales}
-            onSetLocale={setLocale}
-          />
-        </div>
-      </section>
-
       {#if snapshot.lastError}
-        <p class="error">Runtime warning: {snapshot.lastError}</p>
+        <p class="error">
+          {$_("errors.runtime_warning", { values: { message: snapshot.lastError } })}
+        </p>
       {/if}
 
       {#if actionError}
-        <p class="error">UI action failed: {actionError}</p>
+        <p class="error">
+          {$_("errors.ui_action_failed", { values: { message: actionError } })}
+        </p>
       {/if}
     </section>
 
-    <aside class="console-column" aria-label="Runtime logs">
+    <aside class="console-column" aria-label={$_("logs.title")}>
       <section class="log-panel" aria-live="polite">
         <div class="log-toolbar">
-          <p class="log-count">{logs.length} entries</p>
+          <p class="log-count">
+            {$_("logs.entries", { values: { count: logs.length } })}
+          </p>
           <div class="log-actions">
             <button type="button" class="action" on:click={copyLogs}
-              >Copy</button
+              >{$_("actions.copy")}</button
             >
             <button type="button" class="action ghost" on:click={clearLogs}
-              >Clear</button
+              >{$_("actions.clear")}</button
             >
           </div>
         </div>
@@ -2945,9 +3003,9 @@
           <p class="copy-feedback">{copyFeedback}</p>
         {/if}
 
-        <div class="log-list" role="log" aria-label="runtime logs">
+        <div class="log-list" role="log" aria-label={$_("logs.title")}>
           {#if logs.length === 0}
-            <p class="log-empty">No log entries yet.</p>
+            <p class="log-empty">{$_("logs.empty")}</p>
           {:else}
             {#each [...logs].reverse() as entry (entry.id)}
               <article class={`log-entry ${entry.level}`}>
@@ -2965,6 +3023,7 @@
         </div>
       </section>
     </aside>
+    {/if}
   </section>
 </main>
 
