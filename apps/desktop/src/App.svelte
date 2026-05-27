@@ -266,8 +266,8 @@
     const end = clamped > 0 ? 50 + clamped * 50 : 50;
     return `left: ${start}%; width: ${Math.abs(end - start)}%;`;
   };
-  const DIAGRAM_CENTER_X = 160;
-  const DIAGRAM_CENTER_Y = 112;
+  const DIAGRAM_CENTER_X = 120;
+  const DIAGRAM_CENTER_Y = 120;
   const DIAGRAM_AXIS_RADIUS = 72;
   const diagramX = (yaw: number, radius = DIAGRAM_AXIS_RADIUS) =>
     DIAGRAM_CENTER_X + clampNorm(yaw) * radius;
@@ -1415,7 +1415,7 @@
 <main class="shell">
   <header class="topbar">
     <div class="brand">
-      <div class="brand-mark" aria-hidden="true">UN</div>
+      <img class="brand-mark" src="/favicon.svg" alt="" />
       <div>
         <h1>UNVET</h1>
         <p>Virtual Eye Tracker</p>
@@ -1518,21 +1518,21 @@
 
         <div class="pose-diagram-grid">
           <div class="pose-diagram-stage" aria-label="Yaw and Pitch pose diagram">
-            <svg viewBox="0 0 320 216" role="img">
+            <svg viewBox="0 0 240 240" preserveAspectRatio="xMidYMid meet" role="img">
               <title>Live yaw and pitch diagram</title>
-              <line x1="32" y1="108" x2="288" y2="108" class="diagram-grid-line" />
-              <line x1="160" y1="28" x2="160" y2="188" class="diagram-grid-line" />
-              <line x1="64" y1="68" x2="256" y2="68" class="diagram-subgrid-line" />
-              <line x1="64" y1="148" x2="256" y2="148" class="diagram-subgrid-line" />
-              <line x1="96" y1="44" x2="96" y2="172" class="diagram-subgrid-line" />
-              <line x1="224" y1="44" x2="224" y2="172" class="diagram-subgrid-line" />
-              <text x="160" y="20" class="diagram-axis-label">Pitch +</text>
-              <text x="160" y="206" class="diagram-axis-label">Pitch -</text>
-              <text x="22" y="112" class="diagram-axis-label">Yaw -</text>
-              <text x="270" y="112" class="diagram-axis-label">Yaw +</text>
-              <ellipse cx="160" cy="112" rx="48" ry="34" class="diagram-head-shell" />
-              <circle cx="140" cy="106" r="5" class="diagram-eye" />
-              <circle cx="180" cy="106" r="5" class="diagram-eye" />
+              <line x1="24" y1="120" x2="216" y2="120" class="diagram-grid-line" />
+              <line x1="120" y1="24" x2="120" y2="216" class="diagram-grid-line" />
+              <line x1="48" y1="72" x2="192" y2="72" class="diagram-subgrid-line" />
+              <line x1="48" y1="168" x2="192" y2="168" class="diagram-subgrid-line" />
+              <line x1="72" y1="48" x2="72" y2="192" class="diagram-subgrid-line" />
+              <line x1="168" y1="48" x2="168" y2="192" class="diagram-subgrid-line" />
+              <text x="120" y="18" class="diagram-axis-label">Pitch +</text>
+              <text x="120" y="226" class="diagram-axis-label">Pitch -</text>
+              <text x="18" y="124" class="diagram-axis-label">Yaw -</text>
+              <text x="222" y="124" class="diagram-axis-label">Yaw +</text>
+              <ellipse cx="120" cy="120" rx="44" ry="32" class="diagram-head-shell" />
+              <circle cx="102" cy="114" r="5" class="diagram-eye" />
+              <circle cx="138" cy="114" r="5" class="diagram-eye" />
               <path
                 d={diagramRayPath(snapshot.lookYawNormRaw, snapshot.lookPitchNormRaw)}
                 class="diagram-ray raw"
