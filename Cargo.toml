@@ -5,6 +5,7 @@ members = [
  "crates/core",
  "crates/config",
  "crates/input-ifacialmocap",
+ "crates/input-unmf-z",
  "crates/input-vmc-osc",
  "crates/output-ets2",
  "crates/output-mouse",
@@ -18,7 +19,7 @@ default-members = ["apps/desktop/src-tauri"]
 resolver = "2"
 
 [workspace.package]
-version = "1.4.1"
+version = "1.5.0"
 edition = "2024"
 license = "MIT"
 authors = ["UNVET Contributors"]
@@ -29,3 +30,5 @@ thiserror = "2.0"
 toml = "0.8"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
+un-motion-frame = "1.1.0"
+un-motion-frame-zenoh = "1.0"

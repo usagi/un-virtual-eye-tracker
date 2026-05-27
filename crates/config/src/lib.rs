@@ -9,6 +9,7 @@ pub enum InputSource {
  IfacialmocapUdp,
  IfacialmocapTcp,
  VmcOsc,
+ UnmfZ,
 }
 
 impl Default for InputSource {
@@ -26,6 +27,20 @@ pub enum VmcOscPassthroughMode {
 impl Default for VmcOscPassthroughMode {
  fn default() -> Self {
   Self::RawUdpForward
+ }
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum UnmfZTopicMode {
+ Frame,
+ ByPrimarySource,
+ ByStreamId,
+}
+
+impl Default for UnmfZTopicMode {
+ fn default() -> Self {
+  Self::Frame
  }
 }
 
@@ -109,6 +124,8 @@ pub struct InputConfig {
  pub udp_port: u16,
  pub tcp_port: u16,
  pub vmc_osc_port: u16,
+ pub unmf_z_key: String,
+ pub unmf_z_topic_mode: UnmfZTopicMode,
 }
 
 impl Default for InputConfig {
@@ -119,6 +136,19 @@ impl Default for InputConfig {
    udp_port: 49983,
    tcp_port: 49986,
    vmc_osc_port: 39539,
+   unmf_z_key: "un-motion/frame".to_owned(),
+   unmf_z_topic_mode: UnmfZTopicMode::default(),
+  }
+ }
+}
+
+impl InputConfig {
+ pub fn input_unmf_z_key(&self) -> String {
+  let trimmed = self.unmf_z_key.trim().trim_end_matches('/');
+  if trimmed.is_empty() {
+   "un-motion/frame".to_owned()
+  } else {
+   trimmed.to_owned()
   }
  }
 }

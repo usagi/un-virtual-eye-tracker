@@ -31,6 +31,7 @@ const LOCAL_LOCK_PACKAGE_NAMES: &[&str] = &[
  "unvet-core",
  "unvet-desktop",
  "unvet-input-ifacialmocap",
+ "unvet-input-unmf-z",
  "unvet-input-vmc-osc",
  "unvet-output",
  "unvet-output-ets2",

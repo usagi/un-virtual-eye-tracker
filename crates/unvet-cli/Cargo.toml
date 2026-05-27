@@ -7,9 +7,11 @@ authors.workspace = true
 
 [dependencies]
 tracing.workspace = true
+un-motion-frame-zenoh.workspace = true
 unvet-config = { path = "../config" }
 unvet-core = { path = "../core" }
 unvet-input-ifacialmocap = { path = "../input-ifacialmocap" }
+unvet-input-unmf-z = { path = "../input-unmf-z" }
 unvet-input-vmc-osc = { path = "../input-vmc-osc" }
 unvet-output = { path = "../output" }
 

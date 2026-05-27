@@ -1,6 +1,6 @@
 [package]
 name = "unvet-desktop"
-version = "1.4.1"
+version = "1.5.0"
 description = "UNVET desktop control UI"
 authors = ["UNVET Contributors"]
 license = "MIT"
@@ -23,9 +23,11 @@ serde = { version = "1.0", features = ["derive"] }
 log = "0.4"
 tauri = { version = "2.10.3", features = [] }
 tauri-plugin-log = "2"
+un-motion-frame-zenoh.workspace = true
 unvet-config = { path = "../../../crates/config" }
 unvet-core = { path = "../../../crates/core" }
 unvet-input-ifacialmocap = { path = "../../../crates/input-ifacialmocap" }
+unvet-input-unmf-z = { path = "../../../crates/input-unmf-z" }
 unvet-input-vmc-osc = { path = "../../../crates/input-vmc-osc" }
 unvet-output = { path = "../../../crates/output" }
 

@@ -13,7 +13,7 @@ use serde::Serialize;
 use tauri::State;
 use unvet_config::{
  AppConfig, ClutchHotkeyMode, InputConfig, InputSource, MappingBlendPreset, MappingConfig, MappingCurvePreset, OutputBackendKind,
- OutputSendFilterConfig, OutputSendFilterMode, VmcOscPassthroughConfig, VmcOscPassthroughMode,
+ OutputSendFilterConfig, OutputSendFilterMode, UnmfZTopicMode, VmcOscPassthroughConfig, VmcOscPassthroughMode,
 };
 use unvet_core::{
  calibration::NeutralPoseCalibration,
@@ -24,6 +24,7 @@ use unvet_core::{
  AppResult,
 };
 use unvet_input_ifacialmocap::{IfacialMocapReceiver, ReceiverOptions};
+use unvet_input_unmf_z::{ReceiverOptions as UnmfZReceiverOptions, UnmfZReceiver};
 use unvet_input_vmc_osc::{
  PassthroughMode as VmcReceiverPassthroughMode, PassthroughOptions as VmcReceiverPassthroughOptions,
  ReceiverOptions as VmcOscReceiverOptions, VmcOscReceiver,
@@ -55,6 +56,7 @@ const TRACKIR_INSTALLER_REG_VALUE: &str = "Path";
 
 enum RuntimeInputReceiver {
  IfacialMocap(IfacialMocapReceiver),
+ UnmfZ(UnmfZReceiver),
  VmcOsc(VmcOscReceiver),
 }
 
@@ -75,12 +77,14 @@ impl RuntimeInputReceiver {
     options.passthrough = to_vmc_receiver_passthrough_options(passthrough);
     Self::VmcOsc(VmcOscReceiver::new(options))
    },
+   InputSource::UnmfZ => Self::UnmfZ(UnmfZReceiver::new(to_unmf_z_receiver_options(config))),
   }
  }
 
  fn connect(&mut self) -> AppResult<()> {
   match self {
    Self::IfacialMocap(receiver) => receiver.connect(),
+   Self::UnmfZ(receiver) => receiver.connect(),
    Self::VmcOsc(receiver) => receiver.connect(),
   }
  }
@@ -88,6 +92,7 @@ impl RuntimeInputReceiver {
  fn disconnect(&mut self) {
   match self {
    Self::IfacialMocap(receiver) => receiver.disconnect(),
+   Self::UnmfZ(receiver) => receiver.disconnect(),
    Self::VmcOsc(receiver) => receiver.disconnect(),
   }
  }
@@ -95,6 +100,7 @@ impl RuntimeInputReceiver {
  fn poll_frame(&mut self) -> Option<TrackingFrame> {
   match self {
    Self::IfacialMocap(receiver) => receiver.poll_frame(),
+   Self::UnmfZ(receiver) => receiver.poll_frame(),
    Self::VmcOsc(receiver) => receiver.poll_frame(),
   }
  }
@@ -102,6 +108,7 @@ impl RuntimeInputReceiver {
  fn is_active(&self) -> bool {
   match self {
    Self::IfacialMocap(receiver) => receiver.is_active(),
+   Self::UnmfZ(receiver) => receiver.is_active(),
    Self::VmcOsc(receiver) => receiver.is_active(),
   }
  }
@@ -131,6 +138,30 @@ impl RuntimeInputReceiver {
      options.host, options.udp_port, loopback_hint
     ))
    },
+   Self::UnmfZ(receiver) => {
+    let stats = receiver.stats();
+    if stats.frames_emitted > 0 {
+     return None;
+    }
+
+    if let Some(error) = stats.last_error.clone() {
+     return Some(format!("UNMF/Z frames were received but ignored: {error}"));
+    }
+
+    let subscribe_key = stats
+     .last_subscribe_key_expr
+     .as_deref()
+     .unwrap_or(receiver.options().base_key_expr.as_str());
+    if stats.messages_received > 0 {
+     return Some(format!(
+      "UNMF/Z frames received on {subscribe_key}, waiting for a usable head pose to combine with partial tracking data"
+     ));
+    }
+
+    Some(format!(
+     "no UNMF/Z frames received yet on {subscribe_key}; verify the publisher key and topic mode"
+    ))
+   },
    Self::VmcOsc(receiver) => {
     let stats = receiver.stats();
     if stats.frames_emitted > 0 {
@@ -157,6 +188,31 @@ impl RuntimeInputReceiver {
  }
 }
 
+fn to_unmf_z_receiver_options(config: &InputConfig) -> UnmfZReceiverOptions {
+ let mut options = UnmfZReceiverOptions::default();
+ let key = config.input_unmf_z_key();
+ options.base_key_expr = key;
+ options.topic_mode = to_unmf_z_topic_mode(config.unmf_z_topic_mode);
+ options
+}
+
+fn normalize_unmf_z_key(key: &str) -> String {
+ let trimmed = key.trim().trim_end_matches('/');
+ if trimmed.is_empty() {
+  "un-motion/frame".to_owned()
+ } else {
+  trimmed.to_owned()
+ }
+}
+
+fn to_unmf_z_topic_mode(mode: UnmfZTopicMode) -> un_motion_frame_zenoh::TopicMode {
+ match mode {
+  UnmfZTopicMode::Frame => un_motion_frame_zenoh::TopicMode::Frame,
+  UnmfZTopicMode::ByPrimarySource => un_motion_frame_zenoh::TopicMode::ByPrimarySource,
+  UnmfZTopicMode::ByStreamId => un_motion_frame_zenoh::TopicMode::ByStreamId,
+ }
+}
+
 fn to_vmc_receiver_passthrough_options(config: &VmcOscPassthroughConfig) -> VmcReceiverPassthroughOptions {
  VmcReceiverPassthroughOptions {
   enabled: config.enabled,
@@ -179,6 +235,8 @@ struct RuntimeSnapshot {
  paused: bool,
  input_source: InputSource,
  vmc_osc_port: u16,
+ unmf_z_key: String,
+ unmf_z_topic_mode: UnmfZTopicMode,
  vmc_osc_passthrough_enabled: bool,
  vmc_osc_passthrough_mode: VmcOscPassthroughMode,
  vmc_osc_passthrough_targets: Vec<String>,
@@ -235,6 +293,16 @@ impl RuntimeSnapshot {
    paused: false,
    input_source: if restore { config.input.source } else { InputSource::default() },
    vmc_osc_port: config.input.vmc_osc_port,
+   unmf_z_key: if restore {
+    config.input.input_unmf_z_key()
+   } else {
+    InputConfig::default().input_unmf_z_key()
+   },
+   unmf_z_topic_mode: if restore {
+    config.input.unmf_z_topic_mode
+   } else {
+    InputConfig::default().unmf_z_topic_mode
+   },
    vmc_osc_passthrough_enabled: if restore {
     config.vmc_osc_passthrough.enabled
    } else {
@@ -457,6 +525,8 @@ struct RuntimeShared {
  config_path: PathBuf,
  desired_input_source: InputSource,
  desired_vmc_osc_port: u16,
+ desired_unmf_z_key: String,
+ desired_unmf_z_topic_mode: UnmfZTopicMode,
  desired_vmc_osc_passthrough_enabled: bool,
  desired_vmc_osc_passthrough_mode: VmcOscPassthroughMode,
  desired_vmc_osc_passthrough_targets: Vec<String>,
@@ -508,6 +578,8 @@ impl RuntimeState {
     config_path,
     desired_input_source: snapshot.input_source,
     desired_vmc_osc_port: snapshot.vmc_osc_port,
+    desired_unmf_z_key: snapshot.unmf_z_key.clone(),
+    desired_unmf_z_topic_mode: snapshot.unmf_z_topic_mode,
     desired_vmc_osc_passthrough_enabled: snapshot.vmc_osc_passthrough_enabled,
     desired_vmc_osc_passthrough_mode: snapshot.vmc_osc_passthrough_mode,
     desired_vmc_osc_passthrough_targets: snapshot.vmc_osc_passthrough_targets.clone(),
@@ -556,6 +628,8 @@ impl RuntimeState {
 struct RuntimeDesired {
  input_source: InputSource,
  vmc_osc_port: u16,
+ unmf_z_key: String,
+ unmf_z_topic_mode: UnmfZTopicMode,
  vmc_osc_passthrough_enabled: bool,
  vmc_osc_passthrough_mode: VmcOscPassthroughMode,
  vmc_osc_passthrough_targets: Vec<String>,
@@ -848,6 +922,28 @@ fn set_vmc_osc_port(port: u16, state: State<RuntimeState>) -> Result<(), String>
 }
 
 #[tauri::command]
+fn set_unmf_z_key(key: String, state: State<RuntimeState>) {
+ let normalized_key = normalize_unmf_z_key(&key);
+
+ let mut guard = state.shared.lock().expect("runtime state lock");
+ guard.desired_unmf_z_key = normalized_key.clone();
+ guard.snapshot.unmf_z_key = normalized_key;
+ guard.snapshot.updated_at_ms = now_millis();
+ drop(guard);
+ persist_session_settings_if_enabled_or_set_error(state.inner());
+}
+
+#[tauri::command]
+fn set_unmf_z_topic_mode(mode: UnmfZTopicMode, state: State<RuntimeState>) {
+ let mut guard = state.shared.lock().expect("runtime state lock");
+ guard.desired_unmf_z_topic_mode = mode;
+ guard.snapshot.unmf_z_topic_mode = mode;
+ guard.snapshot.updated_at_ms = now_millis();
+ drop(guard);
+ persist_session_settings_if_enabled_or_set_error(state.inner());
+}
+
+#[tauri::command]
 fn set_vmc_osc_passthrough_enabled(enabled: bool, state: State<RuntimeState>) {
  let mut guard = state.shared.lock().expect("runtime state lock");
  guard.desired_vmc_osc_passthrough_enabled = enabled;
@@ -960,6 +1056,8 @@ pub fn run() {
    set_paused,
    set_input_source,
    set_vmc_osc_port,
+   set_unmf_z_key,
+   set_unmf_z_topic_mode,
    set_vmc_osc_passthrough_enabled,
    set_vmc_osc_passthrough_mode,
    set_vmc_osc_passthrough_targets,
@@ -1171,9 +1269,7 @@ fn spawn_runtime_loop(shared: Arc<Mutex<RuntimeShared>>, config: AppConfig) {
    .clamp(OUTPUT_EASING_ALPHA_MIN, OUTPUT_EASING_ALPHA_MAX);
   let mut frame_smoother = OutputFrameSmoother::new(active_mapping.smoothing_alpha);
   let mut ets2_relative_mapper = Ets2RelativeMapper::new(active_mapping.ets2_relative_angular_velocity_deg_per_sec);
-  ets2_relative_mapper.set_auto_return_angular_velocity_deg_per_sec(
-   active_mapping.ets2_relative_auto_return_angular_velocity_deg_per_sec,
-  );
+  ets2_relative_mapper.set_auto_return_angular_velocity_deg_per_sec(active_mapping.ets2_relative_auto_return_angular_velocity_deg_per_sec);
   ets2_relative_mapper.set_accumulation_reset(
    active_mapping.ets2_relative_accumulation_reset_enabled,
    active_mapping.ets2_relative_accumulation_reset_timeout_secs,
@@ -1331,6 +1427,21 @@ fn spawn_runtime_loop(shared: Arc<Mutex<RuntimeShared>>, config: AppConfig) {
    if desired.vmc_osc_passthrough_targets != active_input_passthrough.targets {
     active_input_passthrough.targets = desired.vmc_osc_passthrough_targets.clone();
     if matches!(active_input_source, InputSource::VmcOsc) {
+     input_needs_reconnect = true;
+    }
+   }
+
+   let desired_unmf_z_key = normalize_unmf_z_key(&desired.unmf_z_key);
+   if desired_unmf_z_key != active_input_config.input_unmf_z_key() {
+    active_input_config.unmf_z_key = desired_unmf_z_key;
+    if matches!(active_input_source, InputSource::UnmfZ) {
+     input_needs_reconnect = true;
+    }
+   }
+
+   if desired.unmf_z_topic_mode != active_input_config.unmf_z_topic_mode {
+    active_input_config.unmf_z_topic_mode = desired.unmf_z_topic_mode;
+    if matches!(active_input_source, InputSource::UnmfZ) {
      input_needs_reconnect = true;
     }
    }
@@ -1628,6 +1739,8 @@ fn consume_desired(shared: &Arc<Mutex<RuntimeShared>>) -> RuntimeDesired {
  RuntimeDesired {
   input_source: guard.desired_input_source,
   vmc_osc_port: guard.desired_vmc_osc_port,
+  unmf_z_key: guard.desired_unmf_z_key.clone(),
+  unmf_z_topic_mode: guard.desired_unmf_z_topic_mode,
   vmc_osc_passthrough_enabled: guard.desired_vmc_osc_passthrough_enabled,
   vmc_osc_passthrough_mode: guard.desired_vmc_osc_passthrough_mode,
   vmc_osc_passthrough_targets: guard.desired_vmc_osc_passthrough_targets.clone(),
@@ -1773,6 +1886,8 @@ fn persist_session_settings_if_enabled(state: &RuntimeState) -> Result<(), Strin
   persist_session_settings,
   input_source,
   vmc_osc_port,
+  unmf_z_key,
+  unmf_z_topic_mode,
   vmc_osc_passthrough_enabled,
   vmc_osc_passthrough_mode,
   vmc_osc_passthrough_targets,
@@ -1812,6 +1927,8 @@ fn persist_session_settings_if_enabled(state: &RuntimeState) -> Result<(), Strin
    guard.snapshot.persist_session_settings,
    guard.snapshot.input_source,
    guard.snapshot.vmc_osc_port,
+   guard.snapshot.unmf_z_key.clone(),
+   guard.snapshot.unmf_z_topic_mode,
    guard.snapshot.vmc_osc_passthrough_enabled,
    guard.snapshot.vmc_osc_passthrough_mode,
    guard.snapshot.vmc_osc_passthrough_targets.clone(),
@@ -1854,6 +1971,8 @@ fn persist_session_settings_if_enabled(state: &RuntimeState) -> Result<(), Strin
  let mut config = AppConfig::load_or_default(&config_path).map_err(|error| format!("failed to load config for persistence: {error}"))?;
  config.input.source = input_source;
  config.input.vmc_osc_port = vmc_osc_port;
+ config.input.unmf_z_key = normalize_unmf_z_key(&unmf_z_key);
+ config.input.unmf_z_topic_mode = unmf_z_topic_mode;
  config.vmc_osc_passthrough.enabled = vmc_osc_passthrough_enabled;
  config.vmc_osc_passthrough.mode = vmc_osc_passthrough_mode;
  config.vmc_osc_passthrough.targets = vmc_osc_passthrough_targets;
@@ -1886,8 +2005,8 @@ fn persist_session_settings_if_enabled(state: &RuntimeState) -> Result<(), Strin
   ETS2_RELATIVE_ACCUMULATION_RESET_TIMEOUT_MIN,
   ETS2_RELATIVE_ACCUMULATION_RESET_TIMEOUT_MAX,
  );
- config.mapping.ets2_relative_auto_return_angular_velocity_deg_per_sec = ets2_relative_auto_return_angular_velocity_deg_per_sec
-  .clamp(ETS2_RELATIVE_ANGULAR_VELOCITY_MIN, ETS2_RELATIVE_ANGULAR_VELOCITY_MAX);
+ config.mapping.ets2_relative_auto_return_angular_velocity_deg_per_sec =
+  ets2_relative_auto_return_angular_velocity_deg_per_sec.clamp(ETS2_RELATIVE_ANGULAR_VELOCITY_MIN, ETS2_RELATIVE_ANGULAR_VELOCITY_MAX);
  config.mapping.invert_output_yaw = invert_output_yaw;
  config.mapping.invert_output_pitch = invert_output_pitch;
  config.input_filter.spike_rejection_enabled = spike_rejection_enabled;
@@ -2054,7 +2173,7 @@ fn build_output_frame(frame: TrackingFrame, mapping: &MappingConfig, input_sourc
    // iFacialMocap reports horizontal/vertical in an axis order opposite to our internal yaw/pitch labels.
    (frame.eye_pitch_deg, frame.eye_yaw_deg, frame.head_pitch_deg, frame.head_yaw_deg)
   },
-  InputSource::VmcOsc => (frame.eye_yaw_deg, frame.eye_pitch_deg, frame.head_yaw_deg, frame.head_pitch_deg),
+  InputSource::VmcOsc | InputSource::UnmfZ => (frame.eye_yaw_deg, frame.eye_pitch_deg, frame.head_yaw_deg, frame.head_pitch_deg),
  };
 
  let mixed_yaw = mix_eye_and_head(eye_yaw_deg, head_yaw_deg, yaw_mix);

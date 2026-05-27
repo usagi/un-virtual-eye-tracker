@@ -1,6 +1,10 @@
 import { invoke } from "@tauri-apps/api/core";
 
-export type InputSource = "ifacialmocap_udp" | "ifacialmocap_tcp" | "vmc_osc";
+export type InputSource =
+  | "ifacialmocap_udp"
+  | "ifacialmocap_tcp"
+  | "vmc_osc"
+  | "unmf_z";
 export type OutputBackendKind =
   | "ets2"
   | "ets2_relative"
@@ -9,6 +13,7 @@ export type OutputBackendKind =
   | "touch";
 export type OutputSendFilterMode = "unrestricted" | "foreground_process";
 export type VmcOscPassthroughMode = "raw_udp_forward";
+export type UnmfZTopicMode = "frame" | "by_primary_source" | "by_stream_id";
 export type ClutchHotkeyMode = "toggle" | "press_on_release_off";
 
 export type RuntimeSnapshot = {
@@ -21,6 +26,8 @@ export type RuntimeSnapshot = {
   paused: boolean;
   inputSource: InputSource;
   vmcOscPort: number;
+  unmfZKey: string;
+  unmfZTopicMode: UnmfZTopicMode;
   vmcOscPassthroughEnabled: boolean;
   vmcOscPassthroughMode: VmcOscPassthroughMode;
   vmcOscPassthroughTargets: string[];
@@ -153,6 +160,12 @@ export const setInputSource = (source: InputSource) =>
 
 export const setVmcOscPort = (port: number) =>
   invokeRuntime<void>("set_vmc_osc_port", { port });
+
+export const setUnmfZKey = (key: string) =>
+  invokeRuntime<void>("set_unmf_z_key", { key });
+
+export const setUnmfZTopicMode = (mode: UnmfZTopicMode) =>
+  invokeRuntime<void>("set_unmf_z_topic_mode", { mode });
 
 export const setVmcOscPassthroughEnabled = (enabled: boolean) =>
   invokeRuntime<void>("set_vmc_osc_passthrough_enabled", { enabled });

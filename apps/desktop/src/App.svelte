@@ -5,6 +5,8 @@
     listRunningProcesses,
     requestRecalibration,
     setInputSource,
+    setUnmfZKey,
+    setUnmfZTopicMode,
     setVmcOscPort,
     setVmcOscPassthroughEnabled,
     setVmcOscPassthroughMode,
@@ -24,6 +26,7 @@
     setOutputSendFilter,
     setSpikeRejectionEnabled,
     type InputSource,
+    type UnmfZTopicMode,
     type OutputBackendKind,
     type OutputSendFilterMode,
     type VmcOscPassthroughMode,
@@ -32,6 +35,7 @@
   } from "./lib/runtime";
 
   const INPUT_SOURCES: Array<{ value: InputSource; label: string }> = [
+    { value: "unmf_z", label: "UNMF/Z" },
     { value: "vmc_osc", label: "VMC / OSC UDP" },
     { value: "ifacialmocap_udp", label: "iFacialMocap UDP" },
     { value: "ifacialmocap_tcp", label: "iFacialMocap TCP" },
@@ -58,6 +62,12 @@
     label: string;
   }> = [{ value: "raw_udp_forward", label: "raw_udp_forward" }];
 
+  const UNMF_Z_TOPIC_MODES: Array<{ value: UnmfZTopicMode; label: string }> = [
+    { value: "frame", label: "frame" },
+    { value: "by_stream_id", label: "by_stream_id" },
+    { value: "by_primary_source", label: "by_primary_source" },
+  ];
+
   const CLUTCH_HOTKEY_MODES: Array<{ value: ClutchHotkeyMode; label: string }> =
     [
       { value: "toggle", label: "ON/OFFトグル" },
@@ -74,6 +84,8 @@
     paused: false,
     inputSource: "vmc_osc",
     vmcOscPort: 39539,
+    unmfZKey: "un-motion/frame",
+    unmfZTopicMode: "frame",
     vmcOscPassthroughEnabled: false,
     vmcOscPassthroughMode: "raw_udp_forward",
     vmcOscPassthroughTargets: [],
@@ -176,6 +188,9 @@
 
   let vmcOscPortDraft = 39539;
   let vmcOscPortDirty = false;
+  let unmfZKeyDraft = "un-motion/frame";
+  let unmfZKeyDirty = false;
+  let unmfZTopicModeDraft: UnmfZTopicMode = "frame";
 
   let vmcOscPassthroughEnabledDraft = false;
   let vmcOscPassthroughModeDraft: VmcOscPassthroughMode = "raw_udp_forward";
@@ -627,6 +642,11 @@
         vmcOscPortDraft = latest.vmcOscPort;
       }
 
+      if (!unmfZKeyDirty) {
+        unmfZKeyDraft = latest.unmfZKey;
+      }
+      unmfZTopicModeDraft = latest.unmfZTopicMode;
+
       vmcOscPassthroughEnabledDraft = latest.vmcOscPassthroughEnabled;
       vmcOscPassthroughModeDraft = latest.vmcOscPassthroughMode;
       if (!vmcOscPassthroughTargetsDirty) {
@@ -1035,6 +1055,37 @@
     ).finally(() => {
       vmcOscPortDirty = vmcOscPortDraft !== snapshot.vmcOscPort;
     });
+  }
+
+  function normalizeUnmfZKey(value: string) {
+    const trimmed = value.trim().replace(/\/+$/, "");
+    return trimmed.length > 0 ? trimmed : "un-motion/frame";
+  }
+
+  function onUnmfZKeyInput(event: Event) {
+    unmfZKeyDraft = (event.currentTarget as HTMLInputElement).value;
+    unmfZKeyDirty = normalizeUnmfZKey(unmfZKeyDraft) !== snapshot.unmfZKey;
+  }
+
+  function onApplyUnmfZKey() {
+    const key = normalizeUnmfZKey(unmfZKeyDraft);
+    unmfZKeyDraft = key;
+
+    if (key === snapshot.unmfZKey) {
+      unmfZKeyDirty = false;
+      return;
+    }
+
+    void applyAction("Apply UNMF/Z key", () => setUnmfZKey(key)).finally(() => {
+      unmfZKeyDirty = normalizeUnmfZKey(unmfZKeyDraft) !== snapshot.unmfZKey;
+    });
+  }
+
+  function onUnmfZTopicModeChange(event: Event) {
+    const mode = (event.currentTarget as HTMLSelectElement)
+      .value as UnmfZTopicMode;
+    unmfZTopicModeDraft = mode;
+    void applyAction("Set UNMF/Z topic mode", () => setUnmfZTopicMode(mode));
   }
 
   function onVmcOscPassthroughEnabledToggle(event: Event) {
@@ -1451,6 +1502,43 @@
             {/each}
           </select>
         </div>
+
+        {#if snapshot.inputSource === "unmf_z"}
+          <div class="control compact">
+            <label for="unmf-z-key-input">UNMF/Z Key</label>
+            <div class="row-inline">
+              <input
+                id="unmf-z-key-input"
+                type="text"
+                placeholder="un-motion/frame"
+                value={unmfZKeyDraft}
+                on:input={onUnmfZKeyInput}
+              />
+              <button
+                type="button"
+                class="action"
+                disabled={!unmfZKeyDirty}
+                on:click={onApplyUnmfZKey}
+              >
+                Apply
+              </button>
+            </div>
+            <p class="hint">Subscribe key: {snapshot.unmfZKey}/v1{snapshot.unmfZTopicMode === "frame" ? "" : "/**"}</p>
+          </div>
+
+          <div class="control compact">
+            <label for="unmf-z-topic-mode">UNMF/Z Topic Mode</label>
+            <select
+              id="unmf-z-topic-mode"
+              value={unmfZTopicModeDraft}
+              on:change={onUnmfZTopicModeChange}
+            >
+              {#each UNMF_Z_TOPIC_MODES as option}
+                <option value={option.value}>{option.label}</option>
+              {/each}
+            </select>
+          </div>
+        {/if}
 
         {#if snapshot.inputSource === "vmc_osc"}
           <div class="control compact">
