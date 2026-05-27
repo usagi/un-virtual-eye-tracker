@@ -513,57 +513,6 @@
     return parsed.key ? parsed : null;
   }
 
-  function normalizeKeyboardKey(key: string): string {
-    if (key === " ") {
-      return "space";
-    }
-    return key.toLowerCase();
-  }
-
-  function shortcutMatchesEvent(
-    event: KeyboardEvent,
-    shortcut: ParsedShortcut,
-  ): boolean {
-    if (event.ctrlKey !== shortcut.ctrl) {
-      return false;
-    }
-    if (event.shiftKey !== shortcut.shift) {
-      return false;
-    }
-    if (event.altKey !== shortcut.alt) {
-      return false;
-    }
-    if (event.metaKey !== shortcut.meta) {
-      return false;
-    }
-
-    return normalizeKeyboardKey(event.key) === shortcut.key;
-  }
-
-  function isTextInputTarget(target: EventTarget | null): boolean {
-    if (!(target instanceof HTMLElement)) {
-      return false;
-    }
-
-    const tagName = target.tagName.toLowerCase();
-    if (tagName === "input" || tagName === "textarea" || tagName === "select") {
-      return true;
-    }
-
-    return target.isContentEditable;
-  }
-
-  function shouldIgnoreHotkeyForTextInput(
-    event: KeyboardEvent,
-    shortcut: ParsedShortcut,
-  ): boolean {
-    if (!isTextInputTarget(event.target)) {
-      return false;
-    }
-
-    return !shortcut.ctrl && !shortcut.alt && !shortcut.meta;
-  }
-
   function clampAxisInputRange(value: number): number {
     return Math.min(
       AXIS_INPUT_RANGE_MAX,
@@ -1495,11 +1444,6 @@
     void applyAction("Request recalibration", () => requestRecalibration());
   }
 
-  function toggleLiveSendFromHotkey() {
-    const next = !liveSendEnabled();
-    setLiveSendEnabled(next, `Set live send=${next} (hotkey)`);
-  }
-
   function onClutchHotkeyModeChange(event: Event) {
     const mode = (event.currentTarget as HTMLSelectElement)
       .value as ClutchHotkeyMode;
@@ -1515,55 +1459,6 @@
     void refreshSnapshot();
     void refreshRunningProcessList();
 
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.repeat) {
-        return;
-      }
-
-      const parsedShortcut = parseShortcut(snapshot.outputClutchHotkey);
-      if (!parsedShortcut) {
-        return;
-      }
-      if (shouldIgnoreHotkeyForTextInput(event, parsedShortcut)) {
-        return;
-      }
-      if (!shortcutMatchesEvent(event, parsedShortcut)) {
-        return;
-      }
-
-      event.preventDefault();
-
-      if (snapshot.outputClutchHotkeyMode === "press_on_release_off") {
-        setLiveSendEnabled(true, "Set live send=true (hotkey press)");
-      } else {
-        toggleLiveSendFromHotkey();
-      }
-    };
-
-    const onKeyUp = (event: KeyboardEvent) => {
-      if (snapshot.outputClutchHotkeyMode !== "press_on_release_off") {
-        return;
-      }
-
-      const parsedShortcut = parseShortcut(snapshot.outputClutchHotkey);
-      if (!parsedShortcut) {
-        return;
-      }
-      if (shouldIgnoreHotkeyForTextInput(event, parsedShortcut)) {
-        return;
-      }
-
-      const keyMatches = normalizeKeyboardKey(event.key) === parsedShortcut.key;
-      if (!keyMatches) {
-        return;
-      }
-
-      event.preventDefault();
-      setLiveSendEnabled(false, "Set live send=false (hotkey release)");
-    };
-
-    window.addEventListener("keydown", onKeyDown, { capture: true });
-    window.addEventListener("keyup", onKeyUp, { capture: true });
     const colorSchemeQuery =
       typeof window.matchMedia === "function"
         ? window.matchMedia("(prefers-color-scheme: dark)")
@@ -1587,8 +1482,6 @@
       if (outputSettingsApplyTimer !== undefined) {
         window.clearTimeout(outputSettingsApplyTimer);
       }
-      window.removeEventListener("keydown", onKeyDown, true);
-      window.removeEventListener("keyup", onKeyUp, true);
       colorSchemeQuery?.removeEventListener("change", onSystemThemeChange);
       if (copyFeedbackTimer !== undefined) {
         window.clearTimeout(copyFeedbackTimer);

@@ -1,6 +1,7 @@
 use std::{
  collections::HashSet,
  path::PathBuf,
+ str::FromStr,
  sync::{Arc, Mutex},
  thread,
  time::{Duration, Instant, SystemTime, UNIX_EPOCH},
@@ -10,7 +11,8 @@ use std::{
 use std::process::{Child, Command, Stdio};
 
 use serde::{Deserialize, Serialize};
-use tauri::State;
+use tauri::{AppHandle, Manager, State};
+use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 use unvet_config::{
  AppConfig, ClutchHotkeyMode, InputConfig, InputSource, MappingBlendPreset, MappingConfig, MappingCurvePreset, OutputBackendKind,
  OutputSendFilterConfig, OutputSendFilterMode, UnmfZTopicMode, VmcOscPassthroughConfig, VmcOscPassthroughMode, CURRENT_CONFIG_VERSION,
@@ -591,11 +593,12 @@ fn set_output_clutch(engaged: bool, state: State<RuntimeState>) {
 }
 
 #[tauri::command]
-fn set_output_clutch_hotkey(hotkey: String, state: State<RuntimeState>) -> Result<(), String> {
+fn set_output_clutch_hotkey(hotkey: String, app: AppHandle, state: State<RuntimeState>) -> Result<(), String> {
  let normalized = hotkey.trim();
  if normalized.is_empty() {
   return Err("hotkey must not be empty".to_owned());
  }
+ register_clutch_global_shortcut(&app, normalized)?;
 
  let mut guard = state.shared.lock().expect("runtime state lock");
  guard.snapshot.output_clutch_hotkey = normalized.to_owned();
@@ -1008,6 +1011,58 @@ fn apply_runtime_locale(locale: &str) {
  }
 }
 
+fn parse_global_shortcut(hotkey: &str) -> Result<Shortcut, String> {
+ Shortcut::from_str(hotkey).map_err(|error| format!("invalid global shortcut `{hotkey}`: {error}"))
+}
+
+fn set_live_send_state(shared: &Arc<Mutex<RuntimeShared>>, enabled: bool) {
+ let mut guard = shared.lock().expect("runtime state lock");
+ guard.desired_output_enabled = enabled;
+ guard.desired_output_clutch_engaged = enabled;
+ guard.snapshot.output_enabled = enabled;
+ guard.snapshot.output_clutch_engaged = enabled;
+ guard.snapshot.updated_at_ms = now_millis();
+}
+
+fn handle_clutch_global_shortcut(app: &AppHandle, shortcut_state: ShortcutState) {
+ let runtime_state = app.state::<RuntimeState>();
+ let mode = {
+  let guard = runtime_state.shared.lock().expect("runtime state lock");
+  guard.snapshot.output_clutch_hotkey_mode
+ };
+
+ match (mode, shortcut_state) {
+  (ClutchHotkeyMode::Toggle, ShortcutState::Pressed) => {
+   let next = {
+    let guard = runtime_state.shared.lock().expect("runtime state lock");
+    !(guard.desired_output_enabled && guard.desired_output_clutch_engaged)
+   };
+   set_live_send_state(&runtime_state.shared, next);
+   persist_session_settings_if_enabled_or_set_error(runtime_state.inner());
+  },
+  (ClutchHotkeyMode::PressOnReleaseOff, ShortcutState::Pressed) => {
+   set_live_send_state(&runtime_state.shared, true);
+   persist_session_settings_if_enabled_or_set_error(runtime_state.inner());
+  },
+  (ClutchHotkeyMode::PressOnReleaseOff, ShortcutState::Released) => {
+   set_live_send_state(&runtime_state.shared, false);
+   persist_session_settings_if_enabled_or_set_error(runtime_state.inner());
+  },
+  _ => {},
+ }
+}
+
+fn register_clutch_global_shortcut(app: &AppHandle, hotkey: &str) -> Result<(), String> {
+ let shortcut = parse_global_shortcut(hotkey)?;
+ let global_shortcut = app.global_shortcut();
+ global_shortcut
+  .unregister_all()
+  .map_err(|error| format!("failed to clear global shortcuts: {error}"))?;
+ global_shortcut
+  .register(shortcut)
+  .map_err(|error| format!("failed to register global shortcut `{hotkey}`: {error}"))
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
  let (config, config_path, config_upgrade_pending) = load_config_or_default();
@@ -1032,6 +1087,13 @@ pub fn run() {
  spawn_runtime_loop(runtime_state.shared.clone(), config);
 
  tauri::Builder::default()
+  .plugin(
+   tauri_plugin_global_shortcut::Builder::new()
+    .with_handler(|app, _shortcut, event| {
+     handle_clutch_global_shortcut(app, event.state());
+    })
+    .build(),
+  )
   .manage(runtime_state)
   .invoke_handler(tauri::generate_handler![
    get_runtime_snapshot,
@@ -1071,6 +1133,14 @@ pub fn run() {
     app
      .handle()
      .plugin(tauri_plugin_log::Builder::default().level(log::LevelFilter::Info).build())?;
+   }
+   let hotkey = {
+    let runtime_state = app.state::<RuntimeState>();
+    let guard = runtime_state.shared.lock().expect("runtime state lock");
+    guard.snapshot.output_clutch_hotkey.clone()
+   };
+   if let Err(error) = register_clutch_global_shortcut(app.handle(), &hotkey) {
+    log::warn!("Global clutch shortcut setup failed: {error}");
    }
    Ok(())
   })
@@ -2299,6 +2369,11 @@ mod tests {
    reported_confidence: Some(1.0),
    reported_active: Some(true),
   })
+ }
+
+ #[test]
+ fn default_clutch_shortcut_parses_as_global_shortcut() {
+  assert!(parse_global_shortcut("Ctrl+Shift+E").is_ok());
  }
 
  #[test]
