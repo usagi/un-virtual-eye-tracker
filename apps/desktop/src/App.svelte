@@ -147,7 +147,7 @@
     meta: boolean;
     key: string | null;
   };
-  type AppSection = "runtime" | "pose" | "axis" | "filter" | "logs";
+  type AppSection = "runtime" | "pose" | "axis" | "filter";
 
   const APP_SECTIONS: Array<{ id: AppSection; label: string; summary: string }> =
     [
@@ -155,7 +155,6 @@
       { id: "axis", label: "Axis Tuning", summary: "Ranges" },
       { id: "runtime", label: "Runtime", summary: "Input / Output" },
       { id: "filter", label: "Send Filter", summary: "Process gate" },
-      { id: "logs", label: "Logs", summary: "Runtime events" },
     ];
 
   const MAX_LOG_ENTRIES = 400;
@@ -2710,7 +2709,7 @@
       {/if}
     </section>
 
-    <aside id="section-logs" class="console-column">
+    <aside class="console-column" aria-label="Runtime logs">
       <section class="log-panel" aria-live="polite">
         <div class="log-toolbar">
           <p class="log-count">{logs.length} entries</p>
