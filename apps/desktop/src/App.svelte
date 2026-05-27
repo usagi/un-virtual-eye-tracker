@@ -316,10 +316,6 @@
     document.documentElement.dataset.theme = effectiveTheme;
     document.documentElement.dataset.themeMode = appSettings.themeMode;
   }
-  const updatedAtLabel = () =>
-    snapshot.updatedAtMs <= 0
-      ? "-"
-      : new Date(snapshot.updatedAtMs).toLocaleTimeString();
   const logTimestampLabel = (timestampMs: number) =>
     new Date(timestampMs).toLocaleTimeString();
   const outputBackendLabel = () =>
@@ -1626,9 +1622,6 @@
       <span>{$_("status.confidence", { values: { value: confidencePercent() } })}</span>
     </div>
     <div class="header-actions">
-      <span class="meta-line"
-        >{$_("status.updated", { values: { value: updatedAtLabel() } })}</span
-      >
       <label class="switch live-send-toggle">
         <input
           type="checkbox"

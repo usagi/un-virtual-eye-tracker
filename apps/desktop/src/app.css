@@ -90,7 +90,7 @@ body {
  grid-template-columns: 210px minmax(0, 1fr) auto;
  align-items: center;
  gap: 14px;
- padding: 11px 14px;
+ padding: 14px 14px 8px;
  border-bottom: 1px solid var(--line);
  background:
   linear-gradient(90deg, rgba(22, 196, 187, 0.12), transparent 34%, rgba(80, 142, 214, 0.1)),
@@ -118,7 +118,6 @@ body {
 .brand-mark {
  width: 44px;
  height: 44px;
- margin-block: -3px;
  border: 1px solid rgba(74, 224, 215, 0.45);
  border-radius: 10px;
  background:
@@ -139,8 +138,7 @@ body {
  line-height: 1.1;
 }
 
-.brand p,
-.meta-line {
+.brand p {
  color: var(--ink-soft);
  font-size: 12px;
 }
