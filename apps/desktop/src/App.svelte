@@ -36,7 +36,7 @@
 
   const INPUT_SOURCES: Array<{ value: InputSource; label: string }> = [
     { value: "unmf_z", label: "UNMF/Z" },
-    { value: "vmc_osc", label: "VMC / OSC UDP" },
+    { value: "vmc_osc", label: "VMC/UDP" },
     { value: "ifacialmocap_udp", label: "iFacialMocap UDP" },
     { value: "ifacialmocap_tcp", label: "iFacialMocap TCP" },
   ];
@@ -256,6 +256,15 @@
   const inputSourceLabel = () =>
     INPUT_SOURCES.find((source) => source.value === snapshot.inputSource)
       ?.label ?? snapshot.inputSource;
+  const inputTransportLabel = () => {
+    if (snapshot.inputSource === "unmf_z") {
+      return "UNMF/Z";
+    }
+    if (snapshot.inputSource === "vmc_osc") {
+      return "VMC/UDP";
+    }
+    return inputSourceLabel();
+  };
   const signedValue = (value: number) =>
     `${value >= 0 ? "+" : ""}${value.toFixed(3)}`;
   const clampNorm = (value: number) => Math.max(-1, Math.min(1, value));
@@ -291,7 +300,7 @@
       return `${snapshot.unmfZKey}/v1${snapshot.unmfZTopicMode === "frame" ? "" : "/**"}`;
     }
     if (snapshot.inputSource === "vmc_osc") {
-      return `UDP :${snapshot.vmcOscPort}`;
+      return `0.0.0.0:${snapshot.vmcOscPort}`;
     }
     return snapshot.inputSource === "ifacialmocap_tcp"
       ? "iFacialMocap TCP"
@@ -1487,7 +1496,7 @@
           <p class={`pill ${snapshot.inputConnected ? "ok" : "warn"}`}>
             {snapshot.inputConnected ? "Connected" : "Waiting"}
           </p>
-          <span>{snapshot.inputSource}</span>
+          <span>{inputSourceLabel()}</span>
         </article>
 
         <article class="status-card">
@@ -1596,8 +1605,16 @@
 
           <div class="pose-readout">
             <div class="readout-row">
-              <span>Input</span>
+              <span>Input type</span>
+              <strong>{inputTransportLabel()}</strong>
+            </div>
+            <div class="readout-row">
+              <span>Input endpoint</span>
               <strong>{inputEndpointLabel()}</strong>
+            </div>
+            <div class="diagram-legend-row">
+              <span><i class="legend-line raw"></i>INPUT</span>
+              <span><i class="legend-line mapped"></i>OUTPUT</span>
             </div>
             <div class="diagram-legend-row">
               <span><i class="legend-box deadzone"></i>Input deadzone</span>
