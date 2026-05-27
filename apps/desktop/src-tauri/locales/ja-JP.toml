@@ -59,7 +59,7 @@ pitch_raw = "Pitch raw"
 pitch_out = "Pitch out"
 
 [runtime]
-title = "ランタイム制御"
+title = "入力と出力"
 live_send = "送信"
 input_source = "入力ソース"
 output_backend = "出力バックエンド"

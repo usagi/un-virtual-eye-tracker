@@ -59,7 +59,7 @@ pitch_raw = "Pitch raw"
 pitch_out = "Pitch out"
 
 [runtime]
-title = "Runtime Controls"
+title = "Input / Output"
 live_send = "Send"
 input_source = "Input Source"
 output_backend = "Output Backend"
