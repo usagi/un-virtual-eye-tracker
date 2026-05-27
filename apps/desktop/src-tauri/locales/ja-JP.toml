@@ -97,7 +97,7 @@ spike_rejection = "入力スパイク除去"
 spike_rejection_enabled = "スパイク除去有効"
 
 [filter]
-title = "出力送信フィルター"
+title = "出力フィルダー"
 mode = "モード"
 allowed_process_names = "許可プロセス名"
 no_processes = "プロセス名は未設定です。"

@@ -97,7 +97,7 @@ spike_rejection = "Input Spike Rejection"
 spike_rejection_enabled = "Spike rejection enabled"
 
 [filter]
-title = "Output Send Filter"
+title = "Output Filter"
 mode = "Mode"
 allowed_process_names = "Allowed process names"
 no_processes = "No process names configured."
