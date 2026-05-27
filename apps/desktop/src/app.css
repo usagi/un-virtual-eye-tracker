@@ -704,18 +704,27 @@ textarea {
 
 .axis-head {
  min-width: 0;
- display: flex;
+ display: grid;
+ grid-template-columns: minmax(0, 1fr) max-content;
  align-items: baseline;
- justify-content: space-between;
  font-size: 13px;
- gap: 8px;
+ gap: 12px;
+}
+
+.axis-head span {
+ min-width: 0;
+ overflow: hidden;
+ text-overflow: ellipsis;
 }
 
 .axis-head output {
- min-width: 0;
+ min-width: 176px;
  font-family: var(--mono);
- font-size: 23px;
+ font-size: clamp(18px, 1.55vw, 23px);
  text-align: right;
+ white-space: nowrap;
+ line-height: 1.05;
+ font-variant-numeric: tabular-nums;
 }
 
 .axis-editor {
