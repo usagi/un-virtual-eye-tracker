@@ -299,6 +299,7 @@
 
   let poller: number | undefined;
   let copyFeedbackTimer: number | undefined;
+  let liveSendChecked = false;
 
   const confidencePercent = () => {
     const confidence =
@@ -307,6 +308,7 @@
   };
   const liveSendEnabled = () =>
     snapshot.outputEnabled && snapshot.outputClutchEngaged;
+  $: liveSendChecked = snapshot.outputEnabled && snapshot.outputClutchEngaged;
   $: effectiveTheme =
     appSettings.themeMode === "system"
       ? systemThemePreference
@@ -1235,11 +1237,29 @@
     queueOutputSettingsApply();
   }
 
-  function setLiveSendEnabled(enabled: boolean) {
-    void applyAction(`Set live send=${enabled}`, async () => {
-      await setOutputEnabled(enabled);
-      await setOutputClutch(enabled);
-    });
+  function setLiveSendEnabled(enabled: boolean, label = `Set live send=${enabled}`) {
+    const previousSnapshot = snapshot;
+    snapshot = {
+      ...snapshot,
+      outputEnabled: enabled,
+      outputClutchEngaged: enabled,
+      updatedAtMs: Date.now(),
+    };
+    void (async () => {
+      try {
+        actionError = "";
+        await setOutputEnabled(enabled);
+        await setOutputClutch(enabled);
+        pushLog("info", "ui", `${label} succeeded`);
+        await refreshSnapshot();
+      } catch (error) {
+        const message = String(error);
+        snapshot = previousSnapshot;
+        actionError = message;
+        pushLog("error", "ui", `${label} failed: ${message}`);
+        await refreshSnapshot();
+      }
+    })();
   }
 
   function onLiveSendCheckboxChange(event: Event) {
@@ -1489,10 +1509,7 @@
 
   function toggleLiveSendFromHotkey() {
     const next = !liveSendEnabled();
-    void applyAction(`Set live send=${next} (hotkey)`, async () => {
-      await setOutputEnabled(next);
-      await setOutputClutch(next);
-    });
+    setLiveSendEnabled(next, `Set live send=${next} (hotkey)`);
   }
 
   function onClutchHotkeyModeChange(event: Event) {
@@ -1529,10 +1546,7 @@
       event.preventDefault();
 
       if (snapshot.outputClutchHotkeyMode === "press_on_release_off") {
-        void applyAction("Set live send=true (hotkey press)", async () => {
-          await setOutputEnabled(true);
-          await setOutputClutch(true);
-        });
+        setLiveSendEnabled(true, "Set live send=true (hotkey press)");
       } else {
         toggleLiveSendFromHotkey();
       }
@@ -1557,10 +1571,7 @@
       }
 
       event.preventDefault();
-      void applyAction("Set live send=false (hotkey release)", async () => {
-        await setOutputEnabled(false);
-        await setOutputClutch(false);
-      });
+      setLiveSendEnabled(false, "Set live send=false (hotkey release)");
     };
 
     window.addEventListener("keydown", onKeyDown, { capture: true });
@@ -1629,7 +1640,7 @@
       <label class="switch live-send-toggle">
         <input
           type="checkbox"
-          checked={liveSendEnabled()}
+          bind:checked={liveSendChecked}
           disabled={busy}
           on:change={onLiveSendCheckboxChange}
         />
@@ -1851,14 +1862,6 @@
         <h2>{$_("runtime.title")}</h2>
 
         <div class="toggle-stack">
-          <label class="switch">
-            <input
-              type="checkbox"
-              checked={liveSendEnabled()}
-              on:change={onLiveSendCheckboxChange}
-            />
-            <span>{$_("runtime.live_send")}</span>
-          </label>
           <label class="switch">
             <input
               type="checkbox"
