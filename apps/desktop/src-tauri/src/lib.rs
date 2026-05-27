@@ -2173,7 +2173,7 @@ fn build_output_frame(frame: TrackingFrame, mapping: &MappingConfig, input_sourc
    // iFacialMocap reports horizontal/vertical in an axis order opposite to our internal yaw/pitch labels.
    (frame.eye_pitch_deg, frame.eye_yaw_deg, frame.head_pitch_deg, frame.head_yaw_deg)
   },
-  InputSource::VmcOsc | InputSource::UnmfZ => (frame.eye_yaw_deg, frame.eye_pitch_deg, frame.head_yaw_deg, frame.head_pitch_deg),
+  InputSource::VmcOsc | InputSource::UnmfZ => (frame.eye_yaw_deg, -frame.eye_pitch_deg, frame.head_yaw_deg, -frame.head_pitch_deg),
  };
 
  let mixed_yaw = mix_eye_and_head(eye_yaw_deg, head_yaw_deg, yaw_mix);
@@ -2277,6 +2277,38 @@ mod tests {
    confidence: 1.0,
    active: true,
   }
+ }
+
+ fn tracking_frame(yaw: f32, pitch: f32) -> TrackingFrame {
+  TrackingFrame::from_raw(unvet_core::model::RawTrackingFrame {
+   timestamp_ms: 0,
+   head_yaw_deg: yaw,
+   head_pitch_deg: pitch,
+   head_roll_deg: 0.0,
+   eye_yaw_deg: Some(yaw),
+   eye_pitch_deg: Some(pitch),
+   left_eye_yaw_deg: Some(yaw),
+   left_eye_pitch_deg: Some(pitch),
+   right_eye_yaw_deg: Some(yaw),
+   right_eye_pitch_deg: Some(pitch),
+   reported_confidence: Some(1.0),
+   reported_active: Some(true),
+  })
+ }
+
+ #[test]
+ fn vmc_family_pitch_is_flipped_for_output_mapping() {
+  let mut mapping = MappingConfig::default();
+  mapping.response_curve_preset = MappingCurvePreset::Linear;
+  mapping.deadzone_percent = 0.0;
+
+  let vmc = build_output_frame(tracking_frame(10.0, -10.0), &mapping, InputSource::VmcOsc);
+  let unmf_z = build_output_frame(tracking_frame(10.0, -10.0), &mapping, InputSource::UnmfZ);
+
+  assert!(vmc.look_yaw_norm > 0.0);
+  assert!(unmf_z.look_yaw_norm > 0.0);
+  assert!(vmc.look_pitch_norm > 0.0);
+  assert!(unmf_z.look_pitch_norm > 0.0);
  }
 
  #[test]

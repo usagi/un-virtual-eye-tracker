@@ -1,6 +1,6 @@
 [package]
 name = "unvet-desktop"
-version = "1.5.0"
+version = "2.0.0"
 description = "UNVET desktop control UI"
 authors = ["UNVET Contributors"]
 license = "MIT"

@@ -147,6 +147,16 @@
     meta: boolean;
     key: string | null;
   };
+  type AppSection = "runtime" | "pose" | "axis" | "filter" | "logs";
+
+  const APP_SECTIONS: Array<{ id: AppSection; label: string; summary: string }> =
+    [
+      { id: "runtime", label: "Runtime", summary: "Input / Output" },
+      { id: "pose", label: "Live Pose", summary: "Yaw / Pitch" },
+      { id: "axis", label: "Axis Tuning", summary: "Ranges" },
+      { id: "filter", label: "Send Filter", summary: "Process gate" },
+      { id: "logs", label: "Logs", summary: "Runtime events" },
+    ];
 
   const MAX_LOG_ENTRIES = 400;
   const AXIS_OUTPUT_RANGE_MIN = 0.0;
@@ -191,6 +201,7 @@
   let unmfZKeyDraft = "un-motion/frame";
   let unmfZKeyDirty = false;
   let unmfZTopicModeDraft: UnmfZTopicMode = "frame";
+  let activeSection: AppSection = "runtime";
 
   let vmcOscPassthroughEnabledDraft = false;
   let vmcOscPassthroughModeDraft: VmcOscPassthroughMode = "raw_udp_forward";
@@ -243,6 +254,46 @@
   const outputBackendLabel = () =>
     OUTPUT_BACKENDS.find((backend) => backend.value === snapshot.outputBackend)
       ?.label ?? snapshot.outputBackend;
+  const inputSourceLabel = () =>
+    INPUT_SOURCES.find((source) => source.value === snapshot.inputSource)
+      ?.label ?? snapshot.inputSource;
+  const signedValue = (value: number) =>
+    `${value >= 0 ? "+" : ""}${value.toFixed(3)}`;
+  const clampNorm = (value: number) => Math.max(-1, Math.min(1, value));
+  const axisBarStyle = (value: number) => {
+    const clamped = clampNorm(value);
+    const start = clamped < 0 ? 50 + clamped * 50 : 50;
+    const end = clamped > 0 ? 50 + clamped * 50 : 50;
+    return `left: ${start}%; width: ${Math.abs(end - start)}%;`;
+  };
+  const diagramX = (yaw: number, radius = 92) => 160 + clampNorm(yaw) * radius;
+  const diagramY = (pitch: number, radius = 64) =>
+    108 - clampNorm(pitch) * radius;
+  const diagramRayPath = (yaw: number, pitch: number) =>
+    `M 160 112 C ${160 + clampNorm(yaw) * 34} ${104 - clampNorm(pitch) * 20}, ${160 + clampNorm(yaw) * 64} ${diagramY(pitch, 48)}, ${diagramX(yaw)} ${diagramY(pitch)}`;
+  const inputEndpointLabel = () => {
+    if (snapshot.inputSource === "unmf_z") {
+      return `${snapshot.unmfZKey}/v1${snapshot.unmfZTopicMode === "frame" ? "" : "/**"}`;
+    }
+    if (snapshot.inputSource === "vmc_osc") {
+      return `UDP :${snapshot.vmcOscPort}`;
+    }
+    return snapshot.inputSource === "ifacialmocap_tcp"
+      ? "iFacialMocap TCP"
+      : "iFacialMocap UDP";
+  };
+  const routeLabel = () =>
+    `${inputSourceLabel()} -> ${outputBackendLabel()}`;
+  const pitchDirectionLabel = () =>
+    snapshot.inputSource === "vmc_osc" || snapshot.inputSource === "unmf_z"
+      ? "Pitch corrected"
+      : "Pitch native";
+  const jumpToSection = (section: AppSection) => {
+    activeSection = section;
+    document
+      .getElementById(`section-${section}`)
+      ?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
 
   const normalizeProcessName = (name: string): string | null => {
     const trimmed = name.trim();
@@ -1358,25 +1409,55 @@
 </script>
 
 <main class="shell">
-  <header class="hero">
-    <div class="hero-copy">
-      <p class="eyebrow">UNVET DESKTOP</p>
-      <h1>UNVET Control Deck</h1>
-      <p class="summary">
-        USAGI.NETWORK Virtual Eye Tracker ―
-        アバター向け視線トラッキングをトラックの運転へ
-      </p>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">UN</div>
+      <div>
+        <h1>UNVET</h1>
+        <p>Virtual Eye Tracker</p>
+      </div>
     </div>
-    <div class="hero-meta">
-      <p class={`pill ${liveSendEnabled() ? "ok" : "warn"}`}>
-        {liveSendEnabled() ? "Live Send ON" : "Live Send OFF"}
-      </p>
+    <div class="status-strip" aria-label="Runtime status summary">
+      <span>{inputSourceLabel()}</span>
+      <span>{outputBackendLabel()}</span>
+      <span class:warn={!snapshot.inputConnected}>
+        {snapshot.inputConnected ? "Input connected" : "Input waiting"}
+      </span>
+      <span class:warn={!liveSendEnabled()}>
+        {liveSendEnabled() ? "Live send on" : "Live send off"}
+      </span>
+      <span>Confidence {confidencePercent()}%</span>
+    </div>
+    <div class="header-actions">
       <span class="meta-line">Updated {updatedAtLabel()}</span>
-      <span class="meta-line">Confidence {confidencePercent()}%</span>
+      <button
+        type="button"
+        class={`action ${liveSendEnabled() ? "ghost" : ""}`}
+        disabled={busy}
+        on:click={onLiveSendToggle}
+      >
+        {liveSendEnabled() ? "Stop Send" : "Start Send"}
+      </button>
     </div>
   </header>
 
   <section class="workspace">
+    <aside class="side-rail" aria-label="Primary navigation">
+      {#each APP_SECTIONS as section}
+        <button
+          type="button"
+          class:active={activeSection === section.id}
+          on:click={() => jumpToSection(section.id)}
+        >
+          <strong>{section.label}</strong>
+          <small>{section.summary}</small>
+        </button>
+      {/each}
+      <div class="rail-footer">
+        <span>{routeLabel()}</span>
+      </div>
+    </aside>
+
     <section class="control-column" aria-live="polite">
       <section class="status-grid">
         <article class="status-card">
@@ -1417,7 +1498,98 @@
         </article>
       </section>
 
-      <section class="deck-section runtime-panel">
+      <section id="section-pose" class="deck-section pose-diagram-panel">
+        <div class="diagram-head">
+          <div>
+            <h2>Live Pose</h2>
+            <p class="hint">{routeLabel()}</p>
+          </div>
+          <div class="diagram-pills">
+            <span class={`pill ${snapshot.active ? "ok" : "warn"}`}>
+              {snapshot.active ? "Tracking" : "Idle"}
+            </span>
+            <span class="pill neutral">{pitchDirectionLabel()}</span>
+          </div>
+        </div>
+
+        <div class="pose-diagram-grid">
+          <div class="pose-diagram-stage" aria-label="Yaw and Pitch pose diagram">
+            <svg viewBox="0 0 320 216" role="img">
+              <title>Live yaw and pitch diagram</title>
+              <line x1="32" y1="108" x2="288" y2="108" class="diagram-grid-line" />
+              <line x1="160" y1="28" x2="160" y2="188" class="diagram-grid-line" />
+              <line x1="64" y1="68" x2="256" y2="68" class="diagram-subgrid-line" />
+              <line x1="64" y1="148" x2="256" y2="148" class="diagram-subgrid-line" />
+              <line x1="96" y1="44" x2="96" y2="172" class="diagram-subgrid-line" />
+              <line x1="224" y1="44" x2="224" y2="172" class="diagram-subgrid-line" />
+              <text x="160" y="20" class="diagram-axis-label">Pitch +</text>
+              <text x="160" y="206" class="diagram-axis-label">Pitch -</text>
+              <text x="22" y="112" class="diagram-axis-label">Yaw -</text>
+              <text x="270" y="112" class="diagram-axis-label">Yaw +</text>
+              <ellipse cx="160" cy="112" rx="48" ry="34" class="diagram-head-shell" />
+              <circle cx="140" cy="106" r="5" class="diagram-eye" />
+              <circle cx="180" cy="106" r="5" class="diagram-eye" />
+              <path
+                d={diagramRayPath(snapshot.lookYawNormRaw, snapshot.lookPitchNormRaw)}
+                class="diagram-ray raw"
+              />
+              <path
+                d={diagramRayPath(snapshot.lookYawNorm, snapshot.lookPitchNorm)}
+                class="diagram-ray mapped"
+              />
+              <circle
+                cx={diagramX(snapshot.lookYawNormRaw)}
+                cy={diagramY(snapshot.lookPitchNormRaw)}
+                r="5"
+                class="diagram-point raw"
+              />
+              <circle
+                cx={diagramX(snapshot.lookYawNorm)}
+                cy={diagramY(snapshot.lookPitchNorm)}
+                r="7"
+                class="diagram-point mapped"
+              />
+            </svg>
+          </div>
+
+          <div class="pose-readout">
+            <div class="readout-row">
+              <span>Input</span>
+              <strong>{inputEndpointLabel()}</strong>
+            </div>
+            <div class="readout-row">
+              <span>Yaw raw</span>
+              <strong>{signedValue(snapshot.lookYawNormRaw)}</strong>
+            </div>
+            <div class="axis-meter" aria-hidden="true">
+              <span class="axis-meter-fill raw" style={axisBarStyle(snapshot.lookYawNormRaw)}></span>
+            </div>
+            <div class="readout-row">
+              <span>Yaw out</span>
+              <strong>{signedValue(snapshot.lookYawNorm)}</strong>
+            </div>
+            <div class="axis-meter" aria-hidden="true">
+              <span class="axis-meter-fill mapped" style={axisBarStyle(snapshot.lookYawNorm)}></span>
+            </div>
+            <div class="readout-row">
+              <span>Pitch raw</span>
+              <strong>{signedValue(snapshot.lookPitchNormRaw)}</strong>
+            </div>
+            <div class="axis-meter" aria-hidden="true">
+              <span class="axis-meter-fill raw" style={axisBarStyle(snapshot.lookPitchNormRaw)}></span>
+            </div>
+            <div class="readout-row">
+              <span>Pitch out</span>
+              <strong>{signedValue(snapshot.lookPitchNorm)}</strong>
+            </div>
+            <div class="axis-meter" aria-hidden="true">
+              <span class="axis-meter-fill mapped" style={axisBarStyle(snapshot.lookPitchNorm)}></span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="section-runtime" class="deck-section runtime-panel">
         <h2>Runtime Controls</h2>
 
         <div class="toggle-stack">
@@ -1626,7 +1798,7 @@
         >
       </section>
 
-      <section class="deck-section telemetry-panel">
+      <section id="section-axis" class="deck-section telemetry-panel">
         <h2>Axis Tuning (Instant Apply)</h2>
 
         <div class="axis-grid">
@@ -2431,7 +2603,7 @@
         </article>
       </section>
 
-      <section class="deck-section filter-panel">
+      <section id="section-filter" class="deck-section filter-panel">
         <div class="filter-head">
           <h2>Output Send Filter</h2>
           <button
@@ -2534,7 +2706,7 @@
       {/if}
     </section>
 
-    <aside class="console-column">
+    <aside id="section-logs" class="console-column">
       <section class="log-panel" aria-live="polite">
         <div class="log-toolbar">
           <p class="log-count">{logs.length} entries</p>
