@@ -21,7 +21,7 @@ copy = "Copy"
 clear = "Clear"
 start_send = "Start Send"
 stop_send = "Stop Send"
-recalibrate = "Recalibrate Neutral Pose"
+recalibrate = "Calibration"
 
 [status]
 input_connected = "Input connected"

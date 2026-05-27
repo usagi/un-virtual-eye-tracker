@@ -378,10 +378,6 @@
   };
   const routeLabel = () =>
     `${inputSourceLabel()} -> ${outputBackendLabel()}`;
-  const pitchDirectionLabel = () =>
-    snapshot.inputSource === "vmc_osc" || snapshot.inputSource === "unmf_z"
-      ? "Pitch corrected"
-      : "Pitch native";
   function detectSystemTheme(): "light" | "dark" {
     if (
       typeof window !== "undefined" &&
@@ -1259,10 +1255,6 @@
     setLiveSendEnabled((event.currentTarget as HTMLInputElement).checked);
   }
 
-  function onLiveSendButtonClick() {
-    setLiveSendEnabled(!liveSendEnabled());
-  }
-
   function onPersistSessionSettingsToggle(event: Event) {
     const enabled = (event.currentTarget as HTMLInputElement).checked;
     void applyAction(`Set persist session settings=${enabled}`, () =>
@@ -1640,6 +1632,18 @@
       <span>{$_("status.confidence", { values: { value: confidencePercent() } })}</span>
     </div>
     <div class="header-actions">
+      <span class="meta-line"
+        >{$_("status.updated", { values: { value: updatedAtLabel() } })}</span
+      >
+      <label class="switch live-send-toggle">
+        <input
+          type="checkbox"
+          checked={liveSendEnabled()}
+          disabled={busy}
+          on:change={onLiveSendCheckboxChange}
+        />
+        <span>{$_("runtime.live_send")}</span>
+      </label>
       <ThemeModeSwitch
         className="theme-switch"
         mode={appSettings.themeMode}
@@ -1649,17 +1653,6 @@
         ariaLabel={$_("settings.theme.label")}
         onChange={setThemeMode}
       />
-      <span class="meta-line"
-        >{$_("status.updated", { values: { value: updatedAtLabel() } })}</span
-      >
-      <button
-        type="button"
-        class={`action ${liveSendEnabled() ? "ghost" : ""}`}
-        disabled={busy}
-        on:click={onLiveSendButtonClick}
-      >
-        {liveSendEnabled() ? $_("actions.stop_send") : $_("actions.start_send")}
-      </button>
     </div>
   </header>
 
@@ -1756,7 +1749,9 @@
             <span class={`pill ${snapshot.active ? "ok" : "warn"}`}>
               {snapshot.active ? $_("state.tracking") : $_("state.idle")}
             </span>
-            <span class="pill neutral">{pitchDirectionLabel()}</span>
+            <button class="recalibrate" disabled={busy} on:click={onRecalibrate}
+              >{$_("actions.recalibrate")}</button
+            >
           </div>
         </div>
 
@@ -1881,8 +1876,6 @@
             />
             <span>{$_("runtime.live_send")}</span>
           </label>
-          <p class="hint">Clutch Shortcut: {snapshot.outputClutchHotkey}</p>
-
           <label class="switch">
             <input
               type="checkbox"
@@ -2072,10 +2065,6 @@
             </div>
           </div>
         {/if}
-
-        <button class="recalibrate" disabled={busy} on:click={onRecalibrate}
-          >{$_("actions.recalibrate")}</button
-        >
       </section>
 
       <section id="section-axis" class="deck-section telemetry-panel">

@@ -21,7 +21,7 @@ copy = "コピー"
 clear = "クリア"
 start_send = "送信開始"
 stop_send = "送信停止"
-recalibrate = "ニュートラル姿勢を再校正"
+recalibrate = "キャリブレーション"
 
 [status]
 input_connected = "入力接続済み"
