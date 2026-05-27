@@ -1248,12 +1248,19 @@
     queueOutputSettingsApply();
   }
 
-  function onLiveSendToggle(event: Event) {
-    const enabled = (event.currentTarget as HTMLInputElement).checked;
+  function setLiveSendEnabled(enabled: boolean) {
     void applyAction(`Set live send=${enabled}`, async () => {
       await setOutputEnabled(enabled);
       await setOutputClutch(enabled);
     });
+  }
+
+  function onLiveSendCheckboxChange(event: Event) {
+    setLiveSendEnabled((event.currentTarget as HTMLInputElement).checked);
+  }
+
+  function onLiveSendButtonClick() {
+    setLiveSendEnabled(!liveSendEnabled());
   }
 
   function onPersistSessionSettingsToggle(event: Event) {
@@ -1649,7 +1656,7 @@
         type="button"
         class={`action ${liveSendEnabled() ? "ghost" : ""}`}
         disabled={busy}
-        on:click={onLiveSendToggle}
+        on:click={onLiveSendButtonClick}
       >
         {liveSendEnabled() ? $_("actions.stop_send") : $_("actions.start_send")}
       </button>
@@ -1870,7 +1877,7 @@
             <input
               type="checkbox"
               checked={liveSendEnabled()}
-              on:change={onLiveSendToggle}
+              on:change={onLiveSendCheckboxChange}
             />
             <span>{$_("runtime.live_send")}</span>
           </label>
