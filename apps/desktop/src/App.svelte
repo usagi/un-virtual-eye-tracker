@@ -1442,7 +1442,7 @@
 <main class="shell">
   <header class="topbar">
     <div class="brand">
-      <img class="brand-mark" src="/src-tauri/icons/128x128.png" alt="" />
+      <img class="brand-mark" src="/unvet-icon.png" alt="" />
       <div>
         <h1>UNVET</h1>
         <p>Virtual Eye Tracker</p>
