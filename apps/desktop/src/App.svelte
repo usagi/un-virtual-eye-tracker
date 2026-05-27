@@ -1,5 +1,6 @@
 ﻿<script lang="ts">
   import { onMount } from "svelte";
+  import { _ } from "svelte-i18n";
   import {
     getRuntimeSnapshot,
     listRunningProcesses,
@@ -1473,7 +1474,7 @@
       <img class="brand-mark" src="/unvet-icon.png" alt="" />
       <div>
         <h1>UNVET</h1>
-        <p>Virtual Eye Tracker</p>
+        <p>{$_("app.subtitle")}</p>
       </div>
     </div>
     <div class="status-strip" aria-label="Runtime status summary">
@@ -2846,11 +2847,9 @@
       aria-modal="true"
       aria-labelledby="migration-title"
     >
-      <p class="dialog-kicker">Version 2.0.0</p>
-      <h2 id="migration-title">v1からv2へのアップデートを検知しました</h2>
-      <p>
-        Pitchの+/-が反転する可能性があります。既存のPitch反転設定を引き継ぐ方法を選んでください。
-      </p>
+      <p class="dialog-kicker">{$_("migration.kicker")}</p>
+      <h2 id="migration-title">{$_("migration.title")}</h2>
+      <p>{$_("migration.body")}</p>
       <div class="dialog-actions">
         <button
           type="button"
@@ -2858,7 +2857,7 @@
           disabled={migrationBusy}
           on:click={() => resolvePitchMigration(true)}
         >
-          既存のPitch設定を反転する
+          {$_("migration.flip_pitch")}
         </button>
         <button
           type="button"
@@ -2866,7 +2865,7 @@
           disabled={migrationBusy}
           on:click={() => resolvePitchMigration(false)}
         >
-          とりあえず今の設定のまま使う
+          {$_("migration.keep_pitch")}
         </button>
       </div>
     </div>

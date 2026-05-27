@@ -1,0 +1,14 @@
+_version = 1
+
+# UNVET Desktop English resources.
+# Keep keys mirrored with ja-JP.toml.
+
+[app]
+subtitle = "Virtual Eye Tracker"
+
+[migration]
+kicker = "Version 2.0.0"
+title = "v1 to v2 update detected"
+body = "Pitch +/- may be reversed. Choose how to carry forward the existing Pitch inversion setting."
+flip_pitch = "Flip existing Pitch setting"
+keep_pitch = "Keep current setting for now"

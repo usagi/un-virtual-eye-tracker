@@ -23,6 +23,8 @@
   "vite": "^8.0.10"
  },
  "dependencies": {
-  "@tauri-apps/api": "^2.10.1"
+  "@tauri-apps/api": "^2.10.1",
+  "@usagi.network/un-i18n-svelte": "^0.1.0",
+  "svelte-i18n": "^4.0.1"
  }
 }

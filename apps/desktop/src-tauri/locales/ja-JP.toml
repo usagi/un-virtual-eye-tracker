@@ -1,0 +1,14 @@
+_version = 1
+
+# UNVET Desktop 日本語リソース。
+# Rust側の rust-i18n と Svelte側の svelte-i18n が同じTOMLを共有する。
+
+[app]
+subtitle = "Virtual Eye Tracker"
+
+[migration]
+kicker = "Version 2.0.0"
+title = "v1からv2へのアップデートを検知しました"
+body = "Pitchの+/-が反転する可能性があります。既存のPitch反転設定を引き継ぐ方法を選んでください。"
+flip_pitch = "既存のPitch設定を反転する"
+keep_pitch = "とりあえず今の設定のまま使う"

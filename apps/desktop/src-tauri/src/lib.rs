@@ -31,6 +31,10 @@ use unvet_input_vmc_osc::{
 };
 use unvet_output::{list_running_process_names, OutputBackendLayer, SendFilterStatus};
 
+mod i18n;
+
+rust_i18n::i18n!("locales", fallback = "ja-JP", backend = (*crate::i18n::UN_I18N_STORE).clone());
+
 #[cfg(target_os = "windows")]
 use winreg::{enums::HKEY_CURRENT_USER, RegKey};
 
@@ -1083,6 +1087,7 @@ pub fn run() {
  };
 
  spawn_runtime_loop(runtime_state.shared.clone(), config);
+ i18n::apply_locale(&i18n::resolve_default_locale(&i18n::UN_I18N_STORE));
 
  tauri::Builder::default()
   .manage(runtime_state)
@@ -1113,6 +1118,9 @@ pub fn run() {
    list_running_processes,
    request_recalibration,
    set_spike_rejection_enabled,
+   i18n::i18n_get_svelte_bundle,
+   i18n::i18n_available_locales,
+   i18n::i18n_resolve_default_locale,
   ])
   .setup(|app| {
    if cfg!(debug_assertions) {
