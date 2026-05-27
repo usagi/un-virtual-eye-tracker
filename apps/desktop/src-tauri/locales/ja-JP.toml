@@ -1,0 +1,170 @@
+_version = 1
+
+# UNVET Desktop 日本語リソース。
+# Rust側の rust-i18n と Svelte側の svelte-i18n が同じTOMLを共有する。
+
+[app]
+name = "UNVET"
+subtitle = "Virtual Eye Tracker"
+version_unknown = "不明"
+
+[theme]
+system = "System"
+light = "Light"
+dark = "Dark"
+system_title = "OS設定に従います（現在: %{theme}）"
+override_title = "テーマ固定設定を保存します"
+
+[actions]
+add = "追加"
+copy = "コピー"
+clear = "クリア"
+start_send = "送信開始"
+stop_send = "送信停止"
+recalibrate = "キャリブレーション"
+
+[status]
+input_connected = "入力接続済み"
+input_waiting = "入力待機中"
+live_send_on = "送信中"
+live_send_off = "送信停止"
+confidence = "信頼度 %{value}%"
+updated = "更新 %{value}"
+
+[state]
+connected = "接続済み"
+waiting = "待機中"
+send_allowed = "送信許可"
+send_blocked = "送信ブロック"
+active = "動作中"
+idle = "待機中"
+tracking = "追跡中"
+
+[cards]
+input_link = "入力リンク"
+output_backend = "出力バックエンド"
+tracking = "トラッキング"
+active_process = "対象プロセス: %{value}"
+
+[pose]
+input_type = "入力種別"
+input_endpoint = "入力エンドポイント"
+input = "INPUT"
+output = "OUTPUT"
+input_deadzone = "入力デッドゾーン"
+output_cap = "出力上限"
+yaw_raw = "Yaw raw"
+yaw_out = "Yaw out"
+pitch_raw = "Pitch raw"
+pitch_out = "Pitch out"
+
+[runtime]
+title = "Input / Output"
+live_send = "送信"
+input_source = "入力ソース"
+output_backend = "出力バックエンド"
+clutch_shortcut = "クラッチショートカット"
+clutch_shortcut_mode = "クラッチ動作"
+clutch_mode_toggle = "ON/OFFトグル"
+clutch_mode_press_on_release_off = "プレスON/リリースOFF"
+unmf_z_key = "UNMF/Z Key"
+unmf_z_topic_mode = "UNMF/Z Topic Mode"
+vmc_osc_udp_port = "VMC/OSC UDP Port"
+vmc_osc_passthrough = "VMC/OSC パススルー"
+vmc_osc_passthrough_mode = "VMC/OSC パススルーモード"
+vmc_osc_passthrough_targets = "VMC/OSC パススルー先（1行に host:port を1件）"
+
+[axis]
+title = "Axis Tuning"
+input = "INPUT"
+output = "OUTPUT"
+pitch_pos = "Pitch+ (Up)"
+pitch_neg = "Pitch- (Down)"
+yaw_neg = "Yaw- (Left)"
+yaw_pos = "Yaw+ (Right)"
+direction = "軸方向"
+yaw_invert = "Yaw 反転"
+pitch_invert = "Pitch 反転"
+output_easing = "出力イージング"
+easing_enabled = "イージング有効"
+alpha = "Alpha"
+ets2_relative = "ETS2 / ATS Relative"
+speed = "速度"
+auto_return = "中央へ自動復帰"
+timeout = "タイムアウト"
+return_speed = "復帰速度"
+spike_rejection = "入力スパイク除去"
+spike_rejection_enabled = "スパイク除去有効"
+
+[filter]
+title = "Output Filter"
+mode = "モード"
+allowed_process_names = "許可プロセス名"
+no_processes = "プロセス名は未設定です。"
+add_running_process = "実行中プロセスから追加"
+choose_process = "プロセスを選択"
+add_manual_process = "プロセス名を手入力"
+mode_unrestricted = "制限なし（常時送信）"
+mode_foreground_process = "前面プロセス一致時のみ送信"
+
+[logs]
+title = "ランタイムログ"
+entries = "%{count} 件"
+empty = "ログはまだありません。"
+
+[errors]
+runtime_warning = "ランタイム警告: %{message}"
+ui_action_failed = "UI操作失敗: %{message}"
+
+[language]
+label = "言語"
+system_option = "System"
+
+[nav]
+pose_axis = "Live & Tune"
+pose = "Live Pose"
+pose_summary = "Pose / Ranges"
+axis = "Axis Tuning"
+axis_summary = "Ranges"
+runtime = "Input / Output"
+runtime_summary = "Input / Output"
+filter = "Output Filter"
+filter_summary = "Process gate"
+settings = "Settings"
+settings_summary = "Theme / Language"
+
+[settings]
+title = "Settings"
+subtitle = "アプリ全体の表示と言語設定"
+
+[settings.theme]
+title = "テーマ"
+label = "テーマ"
+note = "UIの表示テーマを切り替えます。SystemはOS設定に従います。"
+
+[settings.language]
+title = "言語"
+note = "UI表示言語を切り替えます。Systemを選ぶとOSの言語設定から自動解決します。"
+
+[settings.hints]
+theme = "テーマ: SystemはOS設定に従います。Light/Darkに固定することもできます。"
+language = "言語: UI表示言語を切り替えます。SystemはOS言語から自動解決します。"
+about = "アプリ情報: バージョン、リポジトリ、ライセンスを確認します。"
+
+[settings.about]
+title = "アプリ情報"
+app = "アプリ"
+app_value = "U.N. Virtual Eye Tracker"
+version = "バージョン"
+repository = "リポジトリ"
+repository_label = "usagi/un-virtual-eye-tracker"
+repository_url = "https://github.com/usagi/un-virtual-eye-tracker"
+license = "ライセンス"
+license_value = "MIT"
+
+[migration]
+kicker = "Version 2.0.0"
+title = "v1からv2へのアップデートを検知しました"
+body = "Pitchの+/-が反転する可能性があります。既存のPitch反転設定を引き継ぐ方法を選んでください。"
+flip_pitch = "既存のPitch設定を反転する"
+keep_pitch = "とりあえず今の設定のまま使う"

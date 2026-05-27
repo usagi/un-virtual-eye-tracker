@@ -1,0 +1,12 @@
+[package]
+name = "unvet-input-unmf-z"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+glam = "0.27"
+un-motion-frame.workspace = true
+un-motion-frame-zenoh.workspace = true
+unvet-core = { path = "../core" }

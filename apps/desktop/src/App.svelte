@@ -1,10 +1,26 @@
 ﻿<script lang="ts">
   import { onMount } from "svelte";
+  import { _ } from "svelte-i18n";
+  import { setUiLocale } from "@usagi.network/un-i18n-svelte";
   import {
+    Activity,
+    Filter,
+    Gauge,
+    Settings,
+  } from "@lucide/svelte";
+  import AppSettingsView from "./lib/AppSettingsView.svelte";
+  import InputOutputPanel from "./lib/InputOutputPanel.svelte";
+  import ThemeModeSwitch from "./lib/ThemeModeSwitch.svelte";
+  import {
+    getAppSettings,
+    getAvailableLocales,
     getRuntimeSnapshot,
     listRunningProcesses,
     requestRecalibration,
+    resolveV2PitchMigration,
     setInputSource,
+    setUnmfZKey,
+    setUnmfZTopicMode,
     setVmcOscPort,
     setVmcOscPassthroughEnabled,
     setVmcOscPassthroughMode,
@@ -20,19 +36,24 @@
     setOutputClutchHotkeyMode,
     setOutputEasing,
     setOutputEnabled,
-    setPersistSessionSettings,
     setOutputSendFilter,
     setSpikeRejectionEnabled,
+    syncAppSettings,
+    type AppSettings,
     type InputSource,
+    type UnmfZTopicMode,
     type OutputBackendKind,
     type OutputSendFilterMode,
     type VmcOscPassthroughMode,
     type ClutchHotkeyMode,
     type RuntimeSnapshot,
+    type ThemeMode,
+    resolveDefaultLocale,
   } from "./lib/runtime";
 
   const INPUT_SOURCES: Array<{ value: InputSource; label: string }> = [
-    { value: "vmc_osc", label: "VMC / OSC UDP" },
+    { value: "unmf_z", label: "UNMF/Z" },
+    { value: "vmc_osc", label: "VMC/UDP" },
     { value: "ifacialmocap_udp", label: "iFacialMocap UDP" },
     { value: "ifacialmocap_tcp", label: "iFacialMocap TCP" },
   ];
@@ -47,10 +68,10 @@
 
   const OUTPUT_FILTER_MODES: Array<{
     value: OutputSendFilterMode;
-    label: string;
+    labelKey: string;
   }> = [
-    { value: "unrestricted", label: "制限なし（常時送信）" },
-    { value: "foreground_process", label: "前面プロセス一致時のみ送信" },
+    { value: "unrestricted", labelKey: "filter.mode_unrestricted" },
+    { value: "foreground_process", labelKey: "filter.mode_foreground_process" },
   ];
 
   const VMC_OSC_PASSTHROUGH_MODES: Array<{
@@ -58,22 +79,35 @@
     label: string;
   }> = [{ value: "raw_udp_forward", label: "raw_udp_forward" }];
 
-  const CLUTCH_HOTKEY_MODES: Array<{ value: ClutchHotkeyMode; label: string }> =
-    [
-      { value: "toggle", label: "ON/OFFトグル" },
-      { value: "press_on_release_off", label: "プレスON/リリースOFF" },
-    ];
+  const UNMF_Z_TOPIC_MODES: Array<{ value: UnmfZTopicMode; label: string }> = [
+    { value: "frame", label: "frame" },
+    { value: "by_stream_id", label: "by_stream_id" },
+    { value: "by_primary_source", label: "by_primary_source" },
+  ];
+
+  const CLUTCH_HOTKEY_MODES: Array<{
+    value: ClutchHotkeyMode;
+    labelKey: string;
+  }> = [
+    { value: "toggle", labelKey: "runtime.clutch_mode_toggle" },
+    {
+      value: "press_on_release_off",
+      labelKey: "runtime.clutch_mode_press_on_release_off",
+    },
+  ];
 
   const EMPTY_SNAPSHOT: RuntimeSnapshot = {
     inputConnected: false,
     outputEnabled: false,
     outputClutchEngaged: true,
-    outputClutchHotkey: "Ctrl+Shift+E",
+    outputClutchHotkey: "Ctrl+Shift+F12",
     outputClutchHotkeyMode: "toggle" as ClutchHotkeyMode,
     persistSessionSettings: true,
     paused: false,
     inputSource: "vmc_osc",
     vmcOscPort: 39539,
+    unmfZKey: "un-motion/frame",
+    unmfZTopicMode: "frame",
     vmcOscPassthroughEnabled: false,
     vmcOscPassthroughMode: "raw_udp_forward",
     vmcOscPassthroughTargets: [],
@@ -115,6 +149,7 @@
     active: false,
     lastError: null,
     updatedAtMs: 0,
+    configUpgradePending: false,
   };
 
   type UiLogLevel = "info" | "warn" | "error";
@@ -134,6 +169,45 @@
     alt: boolean;
     meta: boolean;
     key: string | null;
+  };
+  type AppSection = "pose" | "runtime" | "filter" | "settings";
+
+  const APP_SECTIONS: Array<{
+    id: AppSection;
+    labelKey: string;
+    summaryKey: string;
+    icon: typeof Activity;
+  }> = [
+    {
+      id: "pose",
+      labelKey: "nav.pose_axis",
+      summaryKey: "nav.pose_summary",
+      icon: Activity,
+    },
+    {
+      id: "runtime",
+      labelKey: "nav.runtime",
+      summaryKey: "nav.runtime_summary",
+      icon: Gauge,
+    },
+    {
+      id: "filter",
+      labelKey: "nav.filter",
+      summaryKey: "nav.filter_summary",
+      icon: Filter,
+    },
+    {
+      id: "settings",
+      labelKey: "nav.settings",
+      summaryKey: "nav.settings_summary",
+      icon: Settings,
+    },
+  ];
+  const APP_VERSION = "2.0.0";
+
+  const DEFAULT_APP_SETTINGS: AppSettings = {
+    themeMode: "system",
+    locale: "",
   };
 
   const MAX_LOG_ENTRIES = 400;
@@ -160,8 +234,14 @@
   const ETS2_RELATIVE_ACCUMULATION_RESET_TIMEOUT_STEP = 0.05;
 
   let snapshot: RuntimeSnapshot = EMPTY_SNAPSHOT;
+  let appSettings: AppSettings = { ...DEFAULT_APP_SETTINGS };
+  let appSettingsReady = false;
+  let availableLocales = ["ja-JP", "en-US"];
+  let systemThemePreference: "light" | "dark" = detectSystemTheme();
+  let effectiveTheme: "light" | "dark" = "dark";
   let logs: UiLogEntry[] = [];
   let busy = true;
+  let migrationBusy = false;
   let actionError = "";
   let nextLogId = 1;
   let copyFeedback = "";
@@ -171,11 +251,15 @@
   let selectedRunningProcess = "";
   let processListBusy = false;
 
-  let clutchHotkeyDraft = "Ctrl+Shift+E";
+  let clutchHotkeyDraft = "Ctrl+Shift+F12";
   let clutchHotkeyDirty = false;
 
   let vmcOscPortDraft = 39539;
   let vmcOscPortDirty = false;
+  let unmfZKeyDraft = "un-motion/frame";
+  let unmfZKeyDirty = false;
+  let unmfZTopicModeDraft: UnmfZTopicMode = "frame";
+  let activeSection: AppSection = "pose";
 
   let vmcOscPassthroughEnabledDraft = false;
   let vmcOscPassthroughModeDraft: VmcOscPassthroughMode = "raw_udp_forward";
@@ -215,19 +299,150 @@
 
   let poller: number | undefined;
   let copyFeedbackTimer: number | undefined;
+  let liveSendChecked = false;
 
-  const confidencePercent = () => Math.round(snapshot.confidence * 100);
+  const confidencePercent = () => {
+    const confidence =
+      snapshot.active && snapshot.confidence <= 0 ? 1 : snapshot.confidence;
+    return Math.round(confidence * 100);
+  };
   const liveSendEnabled = () =>
     snapshot.outputEnabled && snapshot.outputClutchEngaged;
-  const updatedAtLabel = () =>
-    snapshot.updatedAtMs <= 0
-      ? "-"
-      : new Date(snapshot.updatedAtMs).toLocaleTimeString();
+  $: liveSendChecked = snapshot.outputEnabled && snapshot.outputClutchEngaged;
+  $: effectiveTheme =
+    appSettings.themeMode === "system"
+      ? systemThemePreference
+      : appSettings.themeMode;
+  $: if (typeof document !== "undefined") {
+    document.documentElement.dataset.theme = effectiveTheme;
+    document.documentElement.dataset.themeMode = appSettings.themeMode;
+  }
   const logTimestampLabel = (timestampMs: number) =>
     new Date(timestampMs).toLocaleTimeString();
   const outputBackendLabel = () =>
     OUTPUT_BACKENDS.find((backend) => backend.value === snapshot.outputBackend)
       ?.label ?? snapshot.outputBackend;
+  const inputSourceLabel = () =>
+    INPUT_SOURCES.find((source) => source.value === snapshot.inputSource)
+      ?.label ?? snapshot.inputSource;
+  const inputTransportLabel = () => {
+    if (snapshot.inputSource === "unmf_z") {
+      return "UNMF/Z";
+    }
+    if (snapshot.inputSource === "vmc_osc") {
+      return "VMC/UDP";
+    }
+    return inputSourceLabel();
+  };
+  const signedValue = (value: number) =>
+    `${value >= 0 ? "+" : ""}${value.toFixed(3)}`;
+  const clampNorm = (value: number) => Math.max(-1, Math.min(1, value));
+  const axisBarStyle = (value: number) => {
+    const clamped = clampNorm(value);
+    const start = clamped < 0 ? 50 + clamped * 50 : 50;
+    const end = clamped > 0 ? 50 + clamped * 50 : 50;
+    return `left: ${start}%; width: ${Math.abs(end - start)}%;`;
+  };
+  const DIAGRAM_CENTER_X = 120;
+  const DIAGRAM_CENTER_Y = 120;
+  const DIAGRAM_AXIS_RADIUS = 96;
+  const diagramX = (yaw: number, radius = DIAGRAM_AXIS_RADIUS) =>
+    DIAGRAM_CENTER_X + clampNorm(yaw) * radius;
+  const diagramY = (pitch: number, radius = DIAGRAM_AXIS_RADIUS) =>
+    DIAGRAM_CENTER_Y - clampNorm(pitch) * radius;
+  const diagramRayPath = (yaw: number, pitch: number) =>
+    `M ${DIAGRAM_CENTER_X} ${DIAGRAM_CENTER_Y} C ${DIAGRAM_CENTER_X + clampNorm(yaw) * 28} ${DIAGRAM_CENTER_Y - clampNorm(pitch) * 28}, ${DIAGRAM_CENTER_X + clampNorm(yaw) * 52} ${DIAGRAM_CENTER_Y - clampNorm(pitch) * 52}, ${diagramX(yaw)} ${diagramY(pitch)}`;
+  const diagramRangeX = (negativeMagnitude: number, positiveMagnitude: number) =>
+    diagramX(-negativeMagnitude);
+  const diagramRangeY = (negativeMagnitude: number, positiveMagnitude: number) =>
+    diagramY(positiveMagnitude);
+  const diagramRangeWidth = (
+    negativeMagnitude: number,
+    positiveMagnitude: number,
+  ) => diagramX(positiveMagnitude) - diagramX(-negativeMagnitude);
+  const diagramRangeHeight = (
+    negativeMagnitude: number,
+    positiveMagnitude: number,
+  ) => diagramY(-negativeMagnitude) - diagramY(positiveMagnitude);
+  const inputEndpointLabel = () => {
+    if (snapshot.inputSource === "unmf_z") {
+      return `${snapshot.unmfZKey}/v1${snapshot.unmfZTopicMode === "frame" ? "" : "/**"}`;
+    }
+    if (snapshot.inputSource === "vmc_osc") {
+      return `0.0.0.0:${snapshot.vmcOscPort}`;
+    }
+    return snapshot.inputSource === "ifacialmocap_tcp"
+      ? "iFacialMocap TCP"
+      : "iFacialMocap UDP";
+  };
+  const routeLabel = () =>
+    `${inputSourceLabel()} -> ${outputBackendLabel()}`;
+  function detectSystemTheme(): "light" | "dark" {
+    if (
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-color-scheme: dark)").matches
+    ) {
+      return "dark";
+    }
+    return "light";
+  }
+
+  async function loadAppSettings() {
+    try {
+      const result = await getAppSettings();
+      appSettings = { ...DEFAULT_APP_SETTINGS, ...result };
+      const effectiveLocale =
+        appSettings.locale || (await resolveDefaultLocale().catch(() => "ja-JP"));
+      setUiLocale(effectiveLocale);
+    } catch (error) {
+      pushLog("warn", "ui", `Load app settings failed: ${String(error)}`);
+    } finally {
+      appSettingsReady = true;
+    }
+  }
+
+  async function loadAvailableLocales() {
+    availableLocales = await getAvailableLocales().catch(() => [
+      "ja-JP",
+      "en-US",
+    ]);
+  }
+
+  async function setAppSetting<K extends keyof AppSettings>(
+    key: K,
+    value: AppSettings[K],
+  ) {
+    const next = { ...appSettings, [key]: value };
+    appSettings = next;
+    if (!appSettingsReady) return;
+
+    try {
+      const synced = await syncAppSettings(next);
+      appSettings = { ...DEFAULT_APP_SETTINGS, ...synced };
+    } catch (error) {
+      pushLog("error", "ui", `Sync app settings failed: ${String(error)}`);
+    }
+  }
+
+  function setThemeMode(mode: ThemeMode) {
+    void setAppSetting("themeMode", mode);
+  }
+
+  function setLocale(next: string) {
+    void setAppSetting("locale", next);
+    if (next === "") {
+      void resolveDefaultLocale().then((tag) => setUiLocale(tag));
+    } else {
+      setUiLocale(next);
+    }
+  }
+  const showSection = (section: AppSection) => {
+    activeSection = section;
+    window.requestAnimationFrame(() => {
+      document.querySelector<HTMLElement>(".control-column")?.scrollTo({ top: 0 });
+    });
+  };
 
   const normalizeProcessName = (name: string): string | null => {
     const trimmed = name.trim();
@@ -297,57 +512,6 @@
     }
 
     return parsed.key ? parsed : null;
-  }
-
-  function normalizeKeyboardKey(key: string): string {
-    if (key === " ") {
-      return "space";
-    }
-    return key.toLowerCase();
-  }
-
-  function shortcutMatchesEvent(
-    event: KeyboardEvent,
-    shortcut: ParsedShortcut,
-  ): boolean {
-    if (event.ctrlKey !== shortcut.ctrl) {
-      return false;
-    }
-    if (event.shiftKey !== shortcut.shift) {
-      return false;
-    }
-    if (event.altKey !== shortcut.alt) {
-      return false;
-    }
-    if (event.metaKey !== shortcut.meta) {
-      return false;
-    }
-
-    return normalizeKeyboardKey(event.key) === shortcut.key;
-  }
-
-  function isTextInputTarget(target: EventTarget | null): boolean {
-    if (!(target instanceof HTMLElement)) {
-      return false;
-    }
-
-    const tagName = target.tagName.toLowerCase();
-    if (tagName === "input" || tagName === "textarea" || tagName === "select") {
-      return true;
-    }
-
-    return target.isContentEditable;
-  }
-
-  function shouldIgnoreHotkeyForTextInput(
-    event: KeyboardEvent,
-    shortcut: ParsedShortcut,
-  ): boolean {
-    if (!isTextInputTarget(event.target)) {
-      return false;
-    }
-
-    return !shortcut.ctrl && !shortcut.alt && !shortcut.meta;
   }
 
   function clampAxisInputRange(value: number): number {
@@ -627,6 +791,11 @@
         vmcOscPortDraft = latest.vmcOscPort;
       }
 
+      if (!unmfZKeyDirty) {
+        unmfZKeyDraft = latest.unmfZKey;
+      }
+      unmfZTopicModeDraft = latest.unmfZTopicMode;
+
       vmcOscPassthroughEnabledDraft = latest.vmcOscPassthroughEnabled;
       vmcOscPassthroughModeDraft = latest.vmcOscPassthroughMode;
       if (!vmcOscPassthroughTargetsDirty) {
@@ -833,6 +1002,31 @@
     }
   }
 
+  async function resolvePitchMigration(invertExistingPitch: boolean) {
+    migrationBusy = true;
+    try {
+      actionError = "";
+      await resolveV2PitchMigration(invertExistingPitch);
+      if (invertExistingPitch) {
+        invertPitchDraft = !invertPitchDraft;
+      }
+      pushLog(
+        "info",
+        "ui",
+        invertExistingPitch
+          ? "v2 migration applied: Pitch inversion setting flipped"
+          : "v2 migration applied: Pitch inversion setting kept",
+      );
+      await refreshSnapshot();
+    } catch (error) {
+      const message = String(error);
+      actionError = message;
+      pushLog("error", "ui", `v2 migration failed: ${message}`);
+    } finally {
+      migrationBusy = false;
+    }
+  }
+
   async function applyOutputMappingSettings() {
     const alpha = clampOutputEasingAlpha(outputEasingAlphaDraft);
     outputEasingAlphaDraft = alpha;
@@ -988,19 +1182,33 @@
     queueOutputSettingsApply();
   }
 
-  function onLiveSendToggle(event: Event) {
-    const enabled = (event.currentTarget as HTMLInputElement).checked;
-    void applyAction(`Set live send=${enabled}`, async () => {
-      await setOutputEnabled(enabled);
-      await setOutputClutch(enabled);
-    });
+  function setLiveSendEnabled(enabled: boolean, label = `Set live send=${enabled}`) {
+    const previousSnapshot = snapshot;
+    snapshot = {
+      ...snapshot,
+      outputEnabled: enabled,
+      outputClutchEngaged: enabled,
+      updatedAtMs: Date.now(),
+    };
+    void (async () => {
+      try {
+        actionError = "";
+        await setOutputEnabled(enabled);
+        await setOutputClutch(enabled);
+        pushLog("info", "ui", `${label} succeeded`);
+        await refreshSnapshot();
+      } catch (error) {
+        const message = String(error);
+        snapshot = previousSnapshot;
+        actionError = message;
+        pushLog("error", "ui", `${label} failed: ${message}`);
+        await refreshSnapshot();
+      }
+    })();
   }
 
-  function onPersistSessionSettingsToggle(event: Event) {
-    const enabled = (event.currentTarget as HTMLInputElement).checked;
-    void applyAction(`Set persist session settings=${enabled}`, () =>
-      setPersistSessionSettings(enabled),
-    );
+  function onLiveSendCheckboxChange(event: Event) {
+    setLiveSendEnabled((event.currentTarget as HTMLInputElement).checked);
   }
 
   function onInputSourceChange(event: Event) {
@@ -1035,6 +1243,37 @@
     ).finally(() => {
       vmcOscPortDirty = vmcOscPortDraft !== snapshot.vmcOscPort;
     });
+  }
+
+  function normalizeUnmfZKey(value: string) {
+    const trimmed = value.trim().replace(/\/+$/, "");
+    return trimmed.length > 0 ? trimmed : "un-motion/frame";
+  }
+
+  function onUnmfZKeyInput(event: Event) {
+    unmfZKeyDraft = (event.currentTarget as HTMLInputElement).value;
+    unmfZKeyDirty = normalizeUnmfZKey(unmfZKeyDraft) !== snapshot.unmfZKey;
+  }
+
+  function onApplyUnmfZKey() {
+    const key = normalizeUnmfZKey(unmfZKeyDraft);
+    unmfZKeyDraft = key;
+
+    if (key === snapshot.unmfZKey) {
+      unmfZKeyDirty = false;
+      return;
+    }
+
+    void applyAction("Apply UNMF/Z key", () => setUnmfZKey(key)).finally(() => {
+      unmfZKeyDirty = normalizeUnmfZKey(unmfZKeyDraft) !== snapshot.unmfZKey;
+    });
+  }
+
+  function onUnmfZTopicModeChange(event: Event) {
+    const mode = (event.currentTarget as HTMLSelectElement)
+      .value as UnmfZTopicMode;
+    unmfZTopicModeDraft = mode;
+    void applyAction("Set UNMF/Z topic mode", () => setUnmfZTopicMode(mode));
   }
 
   function onVmcOscPassthroughEnabledToggle(event: Event) {
@@ -1206,14 +1445,6 @@
     void applyAction("Request recalibration", () => requestRecalibration());
   }
 
-  function toggleLiveSendFromHotkey() {
-    const next = !liveSendEnabled();
-    void applyAction(`Set live send=${next} (hotkey)`, async () => {
-      await setOutputEnabled(next);
-      await setOutputClutch(next);
-    });
-  }
-
   function onClutchHotkeyModeChange(event: Event) {
     const mode = (event.currentTarget as HTMLSelectElement)
       .value as ClutchHotkeyMode;
@@ -1224,64 +1455,19 @@
 
   onMount(() => {
     pushLog("info", "ui", "UNVET control deck started");
+    void loadAvailableLocales();
+    void loadAppSettings();
     void refreshSnapshot();
     void refreshRunningProcessList();
 
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.repeat) {
-        return;
-      }
-
-      const parsedShortcut = parseShortcut(snapshot.outputClutchHotkey);
-      if (!parsedShortcut) {
-        return;
-      }
-      if (shouldIgnoreHotkeyForTextInput(event, parsedShortcut)) {
-        return;
-      }
-      if (!shortcutMatchesEvent(event, parsedShortcut)) {
-        return;
-      }
-
-      event.preventDefault();
-
-      if (snapshot.outputClutchHotkeyMode === "press_on_release_off") {
-        void applyAction("Set live send=true (hotkey press)", async () => {
-          await setOutputEnabled(true);
-          await setOutputClutch(true);
-        });
-      } else {
-        toggleLiveSendFromHotkey();
-      }
+    const colorSchemeQuery =
+      typeof window.matchMedia === "function"
+        ? window.matchMedia("(prefers-color-scheme: dark)")
+        : null;
+    const onSystemThemeChange = () => {
+      systemThemePreference = colorSchemeQuery?.matches ? "dark" : "light";
     };
-
-    const onKeyUp = (event: KeyboardEvent) => {
-      if (snapshot.outputClutchHotkeyMode !== "press_on_release_off") {
-        return;
-      }
-
-      const parsedShortcut = parseShortcut(snapshot.outputClutchHotkey);
-      if (!parsedShortcut) {
-        return;
-      }
-      if (shouldIgnoreHotkeyForTextInput(event, parsedShortcut)) {
-        return;
-      }
-
-      const keyMatches = normalizeKeyboardKey(event.key) === parsedShortcut.key;
-      if (!keyMatches) {
-        return;
-      }
-
-      event.preventDefault();
-      void applyAction("Set live send=false (hotkey release)", async () => {
-        await setOutputEnabled(false);
-        await setOutputClutch(false);
-      });
-    };
-
-    window.addEventListener("keydown", onKeyDown, { capture: true });
-    window.addEventListener("keyup", onKeyUp, { capture: true });
+    colorSchemeQuery?.addEventListener("change", onSystemThemeChange);
 
     poller = window.setInterval(() => {
       void refreshSnapshot();
@@ -1297,8 +1483,7 @@
       if (outputSettingsApplyTimer !== undefined) {
         window.clearTimeout(outputSettingsApplyTimer);
       }
-      window.removeEventListener("keydown", onKeyDown, true);
-      window.removeEventListener("keyup", onKeyUp, true);
+      colorSchemeQuery?.removeEventListener("change", onSystemThemeChange);
       if (copyFeedbackTimer !== undefined) {
         window.clearTimeout(copyFeedbackTimer);
       }
@@ -1307,51 +1492,111 @@
 </script>
 
 <main class="shell">
-  <header class="hero">
-    <div class="hero-copy">
-      <p class="eyebrow">UNVET DESKTOP</p>
-      <h1>UNVET Control Deck</h1>
-      <p class="summary">
-        USAGI.NETWORK Virtual Eye Tracker ―
-        アバター向け視線トラッキングをトラックの運転へ
-      </p>
+  <header class="topbar">
+    <div class="brand">
+      <img class="brand-mark" src="/unvet-icon.png" alt="" />
+      <div>
+        <h1>UNVET</h1>
+        <p>{$_("app.subtitle")}</p>
+      </div>
     </div>
-    <div class="hero-meta">
-      <p class={`pill ${liveSendEnabled() ? "ok" : "warn"}`}>
-        {liveSendEnabled() ? "Live Send ON" : "Live Send OFF"}
-      </p>
-      <span class="meta-line">Updated {updatedAtLabel()}</span>
-      <span class="meta-line">Confidence {confidencePercent()}%</span>
+    <div class="status-strip" aria-label="Runtime status summary">
+      <span>{inputSourceLabel()}</span>
+      <span>{outputBackendLabel()}</span>
+      <span class:warn={!snapshot.inputConnected}>
+        {snapshot.inputConnected
+          ? $_("status.input_connected")
+          : $_("status.input_waiting")}
+      </span>
+      <span class:warn={!liveSendEnabled()}>
+        {liveSendEnabled()
+          ? $_("status.live_send_on")
+          : $_("status.live_send_off")}
+      </span>
+      <span>{$_("status.confidence", { values: { value: confidencePercent() } })}</span>
+    </div>
+    <div class="header-actions">
+      <label class="switch live-send-toggle">
+        <input
+          type="checkbox"
+          bind:checked={liveSendChecked}
+          disabled={busy}
+          on:change={onLiveSendCheckboxChange}
+        />
+        <span>{$_("runtime.live_send")}</span>
+      </label>
+      <ThemeModeSwitch
+        className="theme-switch"
+        mode={appSettings.themeMode}
+        title={appSettings.themeMode === "system"
+          ? $_("theme.system_title", { values: { theme: systemThemePreference } })
+          : $_("theme.override_title")}
+        ariaLabel={$_("settings.theme.label")}
+        onChange={setThemeMode}
+      />
     </div>
   </header>
 
   <section class="workspace">
-    <section class="control-column" aria-live="polite">
+    <aside class="side-rail" aria-label="Primary navigation">
+      {#each APP_SECTIONS as section}
+        <button
+          type="button"
+          class:active={activeSection === section.id}
+          on:click={() => showSection(section.id)}
+        >
+          <span class="nav-icon"><svelte:component this={section.icon} size={17} /></span>
+          <span class="nav-text">
+            <strong>{$_(section.labelKey)}</strong>
+            <small>{$_(section.summaryKey)}</small>
+          </span>
+        </button>
+      {/each}
+      <div class="rail-footer">
+        <span>{activeSection === "settings" ? $_("settings.title") : routeLabel()}</span>
+      </div>
+    </aside>
+
+    <section class="control-column">
+    {#if activeSection === "settings"}
+      <AppSettingsView
+        {appSettings}
+        {availableLocales}
+        appVersion={APP_VERSION}
+        onSetThemeMode={setThemeMode}
+        onSetLocale={setLocale}
+      />
+    {:else}
       <section class="status-grid">
         <article class="status-card">
-          <h2>Input Link</h2>
+          <h2>{$_("cards.input_link")}</h2>
           <p class={`pill ${snapshot.inputConnected ? "ok" : "warn"}`}>
-            {snapshot.inputConnected ? "Connected" : "Waiting"}
+            {snapshot.inputConnected ? $_("state.connected") : $_("state.waiting")}
           </p>
-          <span>{snapshot.inputSource}</span>
+          <span>{inputSourceLabel()}</span>
         </article>
 
         <article class="status-card">
-          <h2>Output Backend</h2>
+          <h2>{$_("cards.output_backend")}</h2>
           <p class={`pill ${snapshot.outputSendFilterAllowed ? "ok" : "warn"}`}>
-            {snapshot.outputSendFilterAllowed ? "Send Allowed" : "Send Blocked"}
+            {snapshot.outputSendFilterAllowed
+              ? $_("state.send_allowed")
+              : $_("state.send_blocked")}
           </p>
           <span>{outputBackendLabel()}</span>
+          {#if snapshot.outputSendFilterActiveProcess}
           <span
-            >Active process: {snapshot.outputSendFilterActiveProcess ??
-              "-"}</span
+            >{$_("cards.active_process", {
+              values: { value: snapshot.outputSendFilterActiveProcess },
+            })}</span
           >
+          {/if}
         </article>
 
         <article class="status-card">
-          <h2>Tracking</h2>
+          <h2>{$_("cards.tracking")}</h2>
           <p class={`pill ${snapshot.active ? "ok" : "warn"}`}>
-            {snapshot.active ? "Active" : "Idle"}
+            {snapshot.active ? $_("state.active") : $_("state.idle")}
           </p>
           <span
             >Yaw {snapshot.lookYawNormRaw.toFixed(3)} → {snapshot.lookYawNorm.toFixed(
@@ -1366,187 +1611,183 @@
         </article>
       </section>
 
-      <section class="deck-section runtime-panel">
-        <h2>Runtime Controls</h2>
-
-        <div class="toggle-stack">
-          <label class="switch">
-            <input
-              type="checkbox"
-              checked={liveSendEnabled()}
-              on:change={onLiveSendToggle}
-            />
-            <span>Live Send</span>
-          </label>
-          <p class="hint">Clutch Shortcut: {snapshot.outputClutchHotkey}</p>
-
-          <label class="switch">
-            <input
-              type="checkbox"
-              checked={snapshot.persistSessionSettings}
-              on:change={onPersistSessionSettingsToggle}
-            />
-            <span>終了時/起動時に設定値を保持/復元する</span>
-          </label>
-        </div>
-
-        <div class="field-grid">
-          <div class="control">
-            <label for="input-source">Input Source</label>
-            <select
-              id="input-source"
-              value={snapshot.inputSource}
-              on:change={onInputSourceChange}
-            >
-              {#each INPUT_SOURCES as option}
-                <option value={option.value}>{option.label}</option>
-              {/each}
-            </select>
+      {#if activeSection === "pose"}
+      <section id="section-pose" class="deck-section pose-diagram-panel">
+        <div class="diagram-head">
+          <div>
+            <h2>{$_("nav.pose_axis")}</h2>
+            <p class="hint">{routeLabel()}</p>
           </div>
-
-          <div class="control">
-            <label for="output-backend">Output Backend</label>
-            <select
-              id="output-backend"
-              value={snapshot.outputBackend}
-              on:change={onOutputBackendChange}
-            >
-              {#each OUTPUT_BACKENDS as option}
-                <option value={option.value}>{option.label}</option>
-              {/each}
-            </select>
+          <div class="diagram-pills">
+            <span class={`pill ${snapshot.active ? "ok" : "warn"}`}>
+              {snapshot.active ? $_("state.tracking") : $_("state.idle")}
+            </span>
           </div>
         </div>
 
-        <div class="control compact">
-          <label for="clutch-hotkey-input">Clutch Shortcut</label>
-          <div class="row-inline">
-            <input
-              id="clutch-hotkey-input"
-              type="text"
-              placeholder="Ctrl+Shift+E"
-              value={clutchHotkeyDraft}
-              on:input={onClutchHotkeyInput}
-            />
-            <button
-              type="button"
-              class="action"
-              disabled={!clutchHotkeyDirty}
-              on:click={onApplyClutchHotkey}
-            >
-              Apply
-            </button>
-          </div>
-        </div>
-
-        <div class="control compact">
-          <label for="clutch-hotkey-mode">Clutch Shortcut Mode</label>
-          <select
-            id="clutch-hotkey-mode"
-            value={snapshot.outputClutchHotkeyMode}
-            on:change={onClutchHotkeyModeChange}
-          >
-            {#each CLUTCH_HOTKEY_MODES as option}
-              <option value={option.value}>{option.label}</option>
-            {/each}
-          </select>
-        </div>
-
-        {#if snapshot.inputSource === "vmc_osc"}
-          <div class="control compact">
-            <label for="vmc-osc-port-input">VMC/OSC UDP Port</label>
-            <div class="row-inline">
-              <input
-                id="vmc-osc-port-input"
-                type="number"
-                min={VMC_OSC_PORT_MIN}
-                max={VMC_OSC_PORT_MAX}
-                step="1"
-                value={vmcOscPortDraft}
-                on:input={onVmcOscPortInput}
-              />
-              <button
-                type="button"
-                class="action"
-                disabled={!vmcOscPortDirty}
-                on:click={onApplyVmcOscPort}
-              >
-                Apply
-              </button>
+        <div class="pose-diagram-grid">
+          <div class="pose-diagram-column">
+            <div class="pose-diagram-stage" aria-label="Yaw and Pitch pose diagram">
+              <svg viewBox="0 0 240 240" preserveAspectRatio="xMidYMid meet" role="img">
+                <title>Live yaw and pitch diagram</title>
+                <line x1="24" y1="120" x2="216" y2="120" class="diagram-grid-line" />
+                <line x1="120" y1="24" x2="120" y2="216" class="diagram-grid-line" />
+                <line x1="48" y1="72" x2="192" y2="72" class="diagram-subgrid-line" />
+                <line x1="48" y1="168" x2="192" y2="168" class="diagram-subgrid-line" />
+                <line x1="72" y1="48" x2="72" y2="192" class="diagram-subgrid-line" />
+                <line x1="168" y1="48" x2="168" y2="192" class="diagram-subgrid-line" />
+                <rect x="24" y="24" width="192" height="192" class="diagram-unit-box" />
+                <rect
+                  x={diagramRangeX(snapshot.yawNegOutputMultiplier, snapshot.yawPosOutputMultiplier)}
+                  y={diagramRangeY(snapshot.pitchNegOutputMultiplier, snapshot.pitchPosOutputMultiplier)}
+                  width={diagramRangeWidth(snapshot.yawNegOutputMultiplier, snapshot.yawPosOutputMultiplier)}
+                  height={diagramRangeHeight(snapshot.pitchNegOutputMultiplier, snapshot.pitchPosOutputMultiplier)}
+                  class="diagram-output-limit"
+                />
+                <rect
+                  x={diagramRangeX(snapshot.yawNegInputDeadzone, snapshot.yawPosInputDeadzone)}
+                  y={diagramRangeY(snapshot.pitchNegInputDeadzone, snapshot.pitchPosInputDeadzone)}
+                  width={diagramRangeWidth(snapshot.yawNegInputDeadzone, snapshot.yawPosInputDeadzone)}
+                  height={diagramRangeHeight(snapshot.pitchNegInputDeadzone, snapshot.pitchPosInputDeadzone)}
+                  class="diagram-input-deadzone"
+                />
+                <text x="120" y="18" class="diagram-axis-label">Pitch +</text>
+                <text x="120" y="226" class="diagram-axis-label">Pitch -</text>
+                <text x="18" y="124" class="diagram-axis-label">Yaw -</text>
+                <text x="222" y="124" class="diagram-axis-label">Yaw +</text>
+                <text x="72" y="136" class="diagram-guide-label">-0.5</text>
+                <text x="168" y="136" class="diagram-guide-label">+0.5</text>
+                <text x="34" y="136" class="diagram-guide-label">-1.0</text>
+                <text x="206" y="136" class="diagram-guide-label">+1.0</text>
+                <text x="127" y="74" class="diagram-guide-label">+0.5</text>
+                <text x="127" y="170" class="diagram-guide-label">-0.5</text>
+                <text x="127" y="30" class="diagram-guide-label">+1.0</text>
+                <text x="127" y="214" class="diagram-guide-label">-1.0</text>
+                <path
+                  d={diagramRayPath(snapshot.lookYawNormRaw, snapshot.lookPitchNormRaw)}
+                  class="diagram-ray raw"
+                />
+                <path
+                  d={diagramRayPath(snapshot.lookYawNorm, snapshot.lookPitchNorm)}
+                  class="diagram-ray mapped"
+                />
+                <circle
+                  cx={diagramX(snapshot.lookYawNormRaw)}
+                  cy={diagramY(snapshot.lookPitchNormRaw)}
+                  r="5"
+                  class="diagram-point raw"
+                />
+                <circle
+                  cx={diagramX(snapshot.lookYawNorm)}
+                  cy={diagramY(snapshot.lookPitchNorm)}
+                  r="7"
+                  class="diagram-point mapped"
+                />
+              </svg>
             </div>
-            <p class="hint">Current runtime port: {snapshot.vmcOscPort}</p>
+            <button class="recalibrate" disabled={busy} on:click={onRecalibrate}
+              >{$_("actions.recalibrate")}</button
+            >
           </div>
 
-          <div class="control compact">
-            <label class="switch">
-              <input
-                type="checkbox"
-                checked={vmcOscPassthroughEnabledDraft}
-                on:change={onVmcOscPassthroughEnabledToggle}
-              />
-              <span>VMC / OSC Passthrough</span>
-            </label>
-            <p class="hint">
-              受信したVMC/OSC UDP datagramを複数ターゲットへそのまま転送
-            </p>
-          </div>
-
-          <div class="control compact">
-            <label for="vmc-osc-passthrough-mode"
-              >VMC/OSC Passthrough Mode</label
-            >
-            <select
-              id="vmc-osc-passthrough-mode"
-              value={vmcOscPassthroughModeDraft}
-              on:change={onVmcOscPassthroughModeChange}
-            >
-              {#each VMC_OSC_PASSTHROUGH_MODES as option}
-                <option value={option.value}>{option.label}</option>
-              {/each}
-            </select>
-          </div>
-
-          <div class="control compact">
-            <label for="vmc-osc-passthrough-targets"
-              >VMC/OSC Passthrough Targets (one host:port per line)</label
-            >
-            <textarea
-              id="vmc-osc-passthrough-targets"
-              rows="3"
-              placeholder="127.0.0.1:39539&#10;127.0.0.1:39541"
-              value={vmcOscPassthroughTargetsDraft}
-              on:input={onVmcOscPassthroughTargetsInput}
-            ></textarea>
-            <div class="row-inline">
-              <p class="hint">
-                Current targets: {snapshot.vmcOscPassthroughTargets.length}
-              </p>
-              <button
-                type="button"
-                class="action"
-                disabled={!vmcOscPassthroughTargetsDirty}
-                on:click={onApplyVmcOscPassthroughTargets}
-              >
-                Apply
-              </button>
+          <div class="pose-readout">
+            <div class="readout-row">
+              <span>{$_("pose.input_type")}</span>
+              <strong>{inputTransportLabel()}</strong>
+            </div>
+            <div class="readout-row">
+              <span>{$_("pose.input_endpoint")}</span>
+              <strong>{inputEndpointLabel()}</strong>
+            </div>
+            <div class="diagram-legend-row">
+              <span><i class="legend-line raw"></i>{$_("pose.input")}</span>
+              <span><i class="legend-line mapped"></i>{$_("pose.output")}</span>
+            </div>
+            <div class="diagram-legend-row">
+              <span><i class="legend-box deadzone"></i>{$_("pose.input_deadzone")}</span>
+              <span><i class="legend-box output-limit"></i>{$_("pose.output_cap")}</span>
+            </div>
+            <div class="readout-row">
+              <span>{$_("pose.yaw_raw")}</span>
+              <strong>{signedValue(snapshot.lookYawNormRaw)}</strong>
+            </div>
+            <div class="axis-meter" aria-hidden="true">
+              <span class="axis-meter-fill raw" style={axisBarStyle(snapshot.lookYawNormRaw)}></span>
+            </div>
+            <div class="readout-row">
+              <span>{$_("pose.yaw_out")}</span>
+              <strong>{signedValue(snapshot.lookYawNorm)}</strong>
+            </div>
+            <div class="axis-meter" aria-hidden="true">
+              <span class="axis-meter-fill mapped" style={axisBarStyle(snapshot.lookYawNorm)}></span>
+            </div>
+            <div class="readout-row">
+              <span>{$_("pose.pitch_raw")}</span>
+              <strong>{signedValue(snapshot.lookPitchNormRaw)}</strong>
+            </div>
+            <div class="axis-meter" aria-hidden="true">
+              <span class="axis-meter-fill raw" style={axisBarStyle(snapshot.lookPitchNormRaw)}></span>
+            </div>
+            <div class="readout-row">
+              <span>{$_("pose.pitch_out")}</span>
+              <strong>{signedValue(snapshot.lookPitchNorm)}</strong>
+            </div>
+            <div class="axis-meter" aria-hidden="true">
+              <span class="axis-meter-fill mapped" style={axisBarStyle(snapshot.lookPitchNorm)}></span>
             </div>
           </div>
-        {/if}
-
-        <button class="recalibrate" disabled={busy} on:click={onRecalibrate}
-          >Recalibrate Neutral Pose</button
-        >
+        </div>
       </section>
+      {/if}
 
-      <section class="deck-section telemetry-panel">
-        <h2>Axis Tuning (Instant Apply)</h2>
+      {#if activeSection === "runtime"}
+      <InputOutputPanel
+        {snapshot}
+        inputSources={INPUT_SOURCES}
+        outputBackends={OUTPUT_BACKENDS}
+        unmfZTopicModes={UNMF_Z_TOPIC_MODES}
+        vmcOscPassthroughModes={VMC_OSC_PASSTHROUGH_MODES}
+        clutchHotkeyModes={CLUTCH_HOTKEY_MODES}
+        vmcOscPortMin={VMC_OSC_PORT_MIN}
+        vmcOscPortMax={VMC_OSC_PORT_MAX}
+        {clutchHotkeyDraft}
+        {clutchHotkeyDirty}
+        {unmfZKeyDraft}
+        {unmfZKeyDirty}
+        {unmfZTopicModeDraft}
+        {vmcOscPortDraft}
+        {vmcOscPortDirty}
+        {vmcOscPassthroughEnabledDraft}
+        {vmcOscPassthroughModeDraft}
+        {vmcOscPassthroughTargetsDraft}
+        {vmcOscPassthroughTargetsDirty}
+        {onInputSourceChange}
+        {onOutputBackendChange}
+        {onUnmfZKeyInput}
+        {onApplyUnmfZKey}
+        {onUnmfZTopicModeChange}
+        {onVmcOscPortInput}
+        {onApplyVmcOscPort}
+        {onVmcOscPassthroughEnabledToggle}
+        {onVmcOscPassthroughModeChange}
+        {onVmcOscPassthroughTargetsInput}
+        {onApplyVmcOscPassthroughTargets}
+        {onClutchHotkeyInput}
+        {onApplyClutchHotkey}
+        {onClutchHotkeyModeChange}
+      />
+      {/if}
+
+      {#if activeSection === "pose"}
+      <section id="section-axis" class="deck-section telemetry-panel">
+        <h2>{$_("axis.title")}</h2>
 
         <div class="axis-grid">
           <article
             class={`axis-card pitch-pos ${axisIsActive(snapshot.lookPitchNormRaw, snapshot.pitchPosInputDeadzone, snapshot.pitchPosInputRangeEnd, "positive") ? "axis-active" : "axis-inactive"}`}
           >
             <div class="axis-head">
-              <span>Pitch+ (Up)</span>
+              <span>{$_("axis.pitch_pos")}</span>
               <output
                 >{snapshot.lookPitchNormRaw.toFixed(3)} → {snapshot.lookPitchNorm.toFixed(
                   3,
@@ -1554,7 +1795,7 @@
               >
             </div>
             <div class="axis-range-control">
-              <span class="axis-field-label">Input</span>
+              <span class="axis-field-label">{$_("axis.input")}</span>
               <div
                 class="axis-dual-range"
                 style={axisRangeStyle(
@@ -1618,7 +1859,7 @@
                     )}
                 />
               </div>
-              <span class="axis-field-label">Output</span>
+              <span class="axis-field-label">{$_("axis.output")}</span>
               <div
                 class="axis-dual-range"
                 style={axisRangeStyle(
@@ -1699,7 +1940,7 @@
             class={`axis-card yaw-neg ${axisIsActive(snapshot.lookYawNormRaw, snapshot.yawNegInputDeadzone, snapshot.yawNegInputRangeEnd, "negative") ? "axis-active" : "axis-inactive"}`}
           >
             <div class="axis-head">
-              <span>Yaw- (Left)</span>
+              <span>{$_("axis.yaw_neg")}</span>
               <output
                 >{snapshot.lookYawNormRaw.toFixed(3)} → {snapshot.lookYawNorm.toFixed(
                   3,
@@ -1707,7 +1948,7 @@
               >
             </div>
             <div class="axis-range-control">
-              <span class="axis-field-label">Input</span>
+              <span class="axis-field-label">{$_("axis.input")}</span>
               <div
                 class="axis-dual-range"
                 style={axisRangeStyle(
@@ -1770,7 +2011,7 @@
                     )}
                 />
               </div>
-              <span class="axis-field-label">Output</span>
+              <span class="axis-field-label">{$_("axis.output")}</span>
               <div
                 class="axis-dual-range"
                 style={axisRangeStyle(
@@ -1850,7 +2091,7 @@
             class={`axis-card yaw-pos ${axisIsActive(snapshot.lookYawNormRaw, snapshot.yawPosInputDeadzone, snapshot.yawPosInputRangeEnd, "positive") ? "axis-active" : "axis-inactive"}`}
           >
             <div class="axis-head">
-              <span>Yaw+ (Right)</span>
+              <span>{$_("axis.yaw_pos")}</span>
               <output
                 >{snapshot.lookYawNormRaw.toFixed(3)} → {snapshot.lookYawNorm.toFixed(
                   3,
@@ -1858,7 +2099,7 @@
               >
             </div>
             <div class="axis-range-control">
-              <span class="axis-field-label">Input</span>
+              <span class="axis-field-label">{$_("axis.input")}</span>
               <div
                 class="axis-dual-range"
                 style={axisRangeStyle(
@@ -1921,7 +2162,7 @@
                     )}
                 />
               </div>
-              <span class="axis-field-label">Output</span>
+              <span class="axis-field-label">{$_("axis.output")}</span>
               <div
                 class="axis-dual-range"
                 style={axisRangeStyle(
@@ -2001,7 +2242,7 @@
             class={`axis-card pitch-neg ${axisIsActive(snapshot.lookPitchNormRaw, snapshot.pitchNegInputDeadzone, snapshot.pitchNegInputRangeEnd, "negative") ? "axis-active" : "axis-inactive"}`}
           >
             <div class="axis-head">
-              <span>Pitch- (Down)</span>
+              <span>{$_("axis.pitch_neg")}</span>
               <output
                 >{snapshot.lookPitchNormRaw.toFixed(3)} → {snapshot.lookPitchNorm.toFixed(
                   3,
@@ -2009,7 +2250,7 @@
               >
             </div>
             <div class="axis-range-control">
-              <span class="axis-field-label">Input</span>
+              <span class="axis-field-label">{$_("axis.input")}</span>
               <div
                 class="axis-dual-range"
                 style={axisRangeStyle(
@@ -2072,7 +2313,7 @@
                     )}
                 />
               </div>
-              <span class="axis-field-label">Output</span>
+              <span class="axis-field-label">{$_("axis.output")}</span>
               <div
                 class="axis-dual-range"
                 style={axisRangeStyle(
@@ -2151,14 +2392,14 @@
 
         <div class="axis-advanced-grid">
           <article class="axis-advanced-card">
-            <h3>Axis Direction</h3>
+            <h3>{$_("axis.direction")}</h3>
             <label class="switch">
               <input
                 type="checkbox"
                 checked={invertYawDraft}
                 on:change={onInvertYawToggle}
               />
-              <span>Yaw invert</span>
+              <span>{$_("axis.yaw_invert")}</span>
             </label>
             <label class="switch">
               <input
@@ -2166,7 +2407,7 @@
                 checked={invertPitchDraft}
                 on:change={onInvertPitchToggle}
               />
-              <span>Pitch invert</span>
+              <span>{$_("axis.pitch_invert")}</span>
             </label>
             <p class="axis-caption">
               入力方向を反転します。Pitch が逆向きに感じる場合は Pitch invert
@@ -2175,17 +2416,17 @@
           </article>
 
           <article class="axis-advanced-card">
-            <h3>Output Easing</h3>
+            <h3>{$_("axis.output_easing")}</h3>
             <label class="switch">
               <input
                 type="checkbox"
                 checked={outputEasingEnabledDraft}
                 on:change={onOutputEasingEnabledToggle}
               />
-              <span>Easing enabled</span>
+              <span>{$_("axis.easing_enabled")}</span>
             </label>
             <div class="axis-editor">
-              <span class="axis-field-label">Alpha</span>
+              <span class="axis-field-label">{$_("axis.alpha")}</span>
               <input
                 id="output-easing-alpha-range"
                 class="axis-slider"
@@ -2218,11 +2459,11 @@
         </div>
 
         <article class="axis-advanced-card">
-          <h3>ETS2 / ATS Relative</h3>
+          <h3>{$_("axis.ets2_relative")}</h3>
           <div class="ets2-relative-grid">
             <div>
               <div class="axis-editor">
-                <span class="axis-field-label">Speed</span>
+                <span class="axis-field-label">{$_("axis.speed")}</span>
                 <input
                   id="ets2-relative-angular-velocity-range"
                   class="axis-slider"
@@ -2258,10 +2499,10 @@
                   disabled={snapshot.outputBackend !== "ets2_relative"}
                   on:change={onEts2RelativeAccumulationResetEnabledToggle}
                 />
-                <span>Auto return to center</span>
+                <span>{$_("axis.auto_return")}</span>
               </label>
               <div class="axis-editor">
-                <span class="axis-field-label">Timeout</span>
+                <span class="axis-field-label">{$_("axis.timeout")}</span>
                 <input
                   id="ets2-relative-accumulation-reset-timeout-range"
                   class="axis-slider"
@@ -2293,7 +2534,7 @@
                   : "自動センター復帰: OFF"}
               </p>
               <div class="axis-editor">
-                <span class="axis-field-label">Return speed</span>
+                <span class="axis-field-label">{$_("axis.return_speed")}</span>
                 <input
                   id="ets2-relative-auto-return-angular-velocity-range"
                   class="axis-slider"
@@ -2327,14 +2568,14 @@
         </article>
 
         <article class="axis-advanced-card">
-          <h3>Input Spike Rejection</h3>
+          <h3>{$_("axis.spike_rejection")}</h3>
           <label class="switch">
             <input
               type="checkbox"
               checked={spikeRejectionEnabledDraft}
               on:change={onSpikeRejectionEnabledToggle}
             />
-            <span>Spike rejection enabled</span>
+            <span>{$_("axis.spike_rejection_enabled")}</span>
           </label>
           <p class="axis-caption">
             トラッキング失敗時に原点へ戻るガタツキを抑制（MediaPipe / Warudo
@@ -2342,10 +2583,12 @@
           </p>
         </article>
       </section>
+      {/if}
 
-      <section class="deck-section filter-panel">
+      {#if activeSection === "filter"}
+      <section id="section-filter" class="deck-section filter-panel">
         <div class="filter-head">
-          <h2>Output Send Filter</h2>
+          <h2>{$_("filter.title")}</h2>
           <button
             type="button"
             class="action ghost"
@@ -2357,22 +2600,22 @@
         </div>
 
         <div class="control">
-          <label for="send-filter-mode">Mode</label>
+          <label for="send-filter-mode">{$_("filter.mode")}</label>
           <select
             id="send-filter-mode"
             value={snapshot.outputSendFilterMode}
             on:change={onFilterModeChange}
           >
             {#each OUTPUT_FILTER_MODES as option}
-              <option value={option.value}>{option.label}</option>
+              <option value={option.value}>{$_(option.labelKey)}</option>
             {/each}
           </select>
         </div>
 
         <div class="process-targets">
-          <p class="label-mini">Allowed process names</p>
+          <p class="label-mini">{$_("filter.allowed_process_names")}</p>
           {#if snapshot.outputSendFilterProcessNames.length === 0}
-            <p class="process-empty">No process names configured.</p>
+            <p class="process-empty">{$_("filter.no_processes")}</p>
           {:else}
             <div class="process-chip-list">
               {#each snapshot.outputSendFilterProcessNames as processName (processName)}
@@ -2392,7 +2635,7 @@
 
         <div class="process-add-row">
           <div class="control compact">
-            <label for="running-process-select">Add from running process</label>
+            <label for="running-process-select">{$_("filter.add_running_process")}</label>
             <div class="row-inline">
               <select
                 id="running-process-select"
@@ -2403,7 +2646,7 @@
                   ).value)}
               >
                 <option value="" disabled={runningProcesses.length > 0}
-                  >Choose process</option
+                  >{$_("filter.choose_process")}</option
                 >
                 {#each runningProcesses as processName}
                   <option value={processName}>{processName}</option>
@@ -2412,13 +2655,13 @@
               <button
                 type="button"
                 class="action"
-                on:click={onAddRunningProcess}>Add</button
+                on:click={onAddRunningProcess}>{$_("actions.add")}</button
               >
             </div>
           </div>
 
           <div class="control compact">
-            <label for="manual-process-name">Add manual process name</label>
+            <label for="manual-process-name">{$_("filter.add_manual_process")}</label>
             <div class="row-inline">
               <input
                 id="manual-process-name"
@@ -2430,32 +2673,40 @@
                     .value)}
               />
               <button type="button" class="action" on:click={onAddManualProcess}
-                >Add</button
+                >{$_("actions.add")}</button
               >
             </div>
           </div>
         </div>
       </section>
+      {/if}
 
       {#if snapshot.lastError}
-        <p class="error">Runtime warning: {snapshot.lastError}</p>
+        <p class="error">
+          {$_("errors.runtime_warning", { values: { message: snapshot.lastError } })}
+        </p>
       {/if}
 
       {#if actionError}
-        <p class="error">UI action failed: {actionError}</p>
+        <p class="error">
+          {$_("errors.ui_action_failed", { values: { message: actionError } })}
+        </p>
       {/if}
+    {/if}
     </section>
 
-    <aside class="console-column">
+    <aside class="console-column" aria-label={$_("logs.title")}>
       <section class="log-panel" aria-live="polite">
         <div class="log-toolbar">
-          <p class="log-count">{logs.length} entries</p>
+          <p class="log-count">
+            {$_("logs.entries", { values: { count: logs.length } })}
+          </p>
           <div class="log-actions">
             <button type="button" class="action" on:click={copyLogs}
-              >Copy</button
+              >{$_("actions.copy")}</button
             >
             <button type="button" class="action ghost" on:click={clearLogs}
-              >Clear</button
+              >{$_("actions.clear")}</button
             >
           </div>
         </div>
@@ -2464,9 +2715,9 @@
           <p class="copy-feedback">{copyFeedback}</p>
         {/if}
 
-        <div class="log-list" role="log" aria-label="runtime logs">
+        <div class="log-list" role="log" aria-label={$_("logs.title")}>
           {#if logs.length === 0}
-            <p class="log-empty">No log entries yet.</p>
+            <p class="log-empty">{$_("logs.empty")}</p>
           {:else}
             {#each [...logs].reverse() as entry (entry.id)}
               <article class={`log-entry ${entry.level}`}>
@@ -2486,3 +2737,36 @@
     </aside>
   </section>
 </main>
+
+{#if snapshot.configUpgradePending}
+  <div class="modal-backdrop" role="presentation">
+    <div
+      class="migration-dialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="migration-title"
+    >
+      <p class="dialog-kicker">{$_("migration.kicker")}</p>
+      <h2 id="migration-title">{$_("migration.title")}</h2>
+      <p>{$_("migration.body")}</p>
+      <div class="dialog-actions">
+        <button
+          type="button"
+          class="action"
+          disabled={migrationBusy}
+          on:click={() => resolvePitchMigration(true)}
+        >
+          {$_("migration.flip_pitch")}
+        </button>
+        <button
+          type="button"
+          class="action ghost"
+          disabled={migrationBusy}
+          on:click={() => resolvePitchMigration(false)}
+        >
+          {$_("migration.keep_pitch")}
+        </button>
+      </div>
+    </div>
+  </div>
+{/if}

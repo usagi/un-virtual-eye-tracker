@@ -6,7 +6,7 @@
 
 UNVETは仮想アイトラッキングアプリです。
 
-iFacialMocap(iPhone/iPad)やVMC Protocol(VMC/Waidayo/WebcamMotionCapture/VSeeFace/etc.)などのフェイストラッキングを入力ソースとしてフェイストラッキングデータを受け取り、ETS2/ATSのヘッドトラッキングやマウス/キーボードなどの出力バックエンドに変換して仮想的なアイトラッキング体験を提供します。
+iFacialMocap(iPhone/iPad)、VMC Protocol(VMC/Waidayo/WebcamMotionCapture/VSeeFace/etc.)、UNMF/Z(U.N. Motion Frame / Zenoh)などのフェイストラッキングを入力ソースとしてフェイストラッキングデータを受け取り、ETS2/ATSのヘッドトラッキングやマウス/キーボードなどの出力バックエンドに変換して仮想的なアイトラッキング体験を提供します。
 
 ※アイトラッキング専用のハードウェアは必要ありません。というか対応していません。
 
@@ -20,6 +20,9 @@ iFacialMocap(iPhone/iPad)やVMC Protocol(VMC/Waidayo/WebcamMotionCapture/VSeeFac
 
 1. `unvet-desktop.exe` を起動する。
 2. `Input Source` で "VMC / OSC UDP" など入力したい元を選択する。
+    - UNMF/Z出力を使う場合は "UNMF/Z" を選択
+      - 既定のbase keyは `un-motion/frame`
+      - 既定のtopic modeは `frame` で、subscribe keyは `un-motion/frame/v1`
     - iFacialMocapを使う場合は基本的には "iFacialMocap UDP" を選択
     - WaidayoあるいはVMC対応アプリを使う場合は "VMC / OSC UDP" を選択
       - 受信するポート番号を変更したい場合は VMC/OSC UDP Port で指定

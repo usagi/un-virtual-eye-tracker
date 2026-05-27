@@ -3,12 +3,19 @@ use std::{fs, path::Path};
 use serde::{Deserialize, Serialize};
 use unvet_core::{AppError, AppResult, calibration::CalibrationOffsets};
 
+pub const CURRENT_CONFIG_VERSION: u16 = 2;
+
+fn missing_config_version() -> u16 {
+ 0
+}
+
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum InputSource {
  IfacialmocapUdp,
  IfacialmocapTcp,
  VmcOsc,
+ UnmfZ,
 }
 
 impl Default for InputSource {
@@ -26,6 +33,20 @@ pub enum VmcOscPassthroughMode {
 impl Default for VmcOscPassthroughMode {
  fn default() -> Self {
   Self::RawUdpForward
+ }
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum UnmfZTopicMode {
+ Frame,
+ ByPrimarySource,
+ ByStreamId,
+}
+
+impl Default for UnmfZTopicMode {
+ fn default() -> Self {
+  Self::Frame
  }
 }
 
@@ -109,6 +130,8 @@ pub struct InputConfig {
  pub udp_port: u16,
  pub tcp_port: u16,
  pub vmc_osc_port: u16,
+ pub unmf_z_key: String,
+ pub unmf_z_topic_mode: UnmfZTopicMode,
 }
 
 impl Default for InputConfig {
@@ -119,6 +142,19 @@ impl Default for InputConfig {
    udp_port: 49983,
    tcp_port: 49986,
    vmc_osc_port: 39539,
+   unmf_z_key: "un-motion/frame".to_owned(),
+   unmf_z_topic_mode: UnmfZTopicMode::default(),
+  }
+ }
+}
+
+impl InputConfig {
+ pub fn input_unmf_z_key(&self) -> String {
+  let trimmed = self.unmf_z_key.trim().trim_end_matches('/');
+  if trimmed.is_empty() {
+   "un-motion/frame".to_owned()
+  } else {
+   trimmed.to_owned()
   }
  }
 }
@@ -310,6 +346,8 @@ pub struct RuntimeConfig {
  pub hotkey_toggle: String,
  pub hotkey_recalibrate: String,
  pub clutch_hotkey_mode: ClutchHotkeyMode,
+ pub theme_mode: String,
+ pub locale: String,
 }
 
 impl Default for RuntimeConfig {
@@ -317,9 +355,11 @@ impl Default for RuntimeConfig {
   Self {
    pause_on_unfocused: true,
    persist_session_settings: true,
-   hotkey_toggle: "Ctrl+Shift+E".to_owned(),
+   hotkey_toggle: "Ctrl+Shift+F12".to_owned(),
    hotkey_recalibrate: "Ctrl+Shift+R".to_owned(),
    clutch_hotkey_mode: ClutchHotkeyMode::default(),
+   theme_mode: "system".to_owned(),
+   locale: String::new(),
   }
  }
 }
@@ -424,9 +464,11 @@ impl Default for InputFilterConfig {
  }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct AppConfig {
+ #[serde(default = "missing_config_version")]
+ pub config_version: u16,
  pub input: InputConfig,
  pub input_filter: InputFilterConfig,
  pub vmc_osc_passthrough: VmcOscPassthroughConfig,
@@ -435,6 +477,22 @@ pub struct AppConfig {
  pub mapping_profiles: MappingProfilesConfig,
  pub runtime: RuntimeConfig,
  pub calibration: CalibrationConfig,
+}
+
+impl Default for AppConfig {
+ fn default() -> Self {
+  Self {
+   config_version: CURRENT_CONFIG_VERSION,
+   input: InputConfig::default(),
+   input_filter: InputFilterConfig::default(),
+   vmc_osc_passthrough: VmcOscPassthroughConfig::default(),
+   output: OutputConfig::default(),
+   mapping: MappingConfig::default(),
+   mapping_profiles: MappingProfilesConfig::default(),
+   runtime: RuntimeConfig::default(),
+   calibration: CalibrationConfig::default(),
+  }
+ }
 }
 
 impl AppConfig {
@@ -458,7 +516,9 @@ impl AppConfig {
    }
   }
 
-  let content = toml::to_string_pretty(self).map_err(|err| AppError::Config(format!("failed to serialize config: {err}")))?;
+  let mut config = self.clone();
+  config.config_version = CURRENT_CONFIG_VERSION;
+  let content = toml::to_string_pretty(&config).map_err(|err| AppError::Config(format!("failed to serialize config: {err}")))?;
   fs::write(path, content)?;
   Ok(())
  }
@@ -482,6 +542,12 @@ mod tests {
   let parsed = AppConfig::from_toml(&source).expect("parse serialized config");
 
   assert_eq!(parsed, AppConfig::default());
+ }
+
+ #[test]
+ fn missing_config_version_marks_legacy_config() {
+  let config = AppConfig::from_toml("[runtime]\npersist_session_settings = true\n").expect("parse legacy config");
+  assert_eq!(config.config_version, 0);
  }
 
  #[test]

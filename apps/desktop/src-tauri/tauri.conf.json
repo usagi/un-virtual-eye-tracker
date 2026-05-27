@@ -1,7 +1,7 @@
 {
  "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
  "productName": "UNVET Desktop",
- "version": "1.4.0",
+ "version": "2.0.0",
  "identifier": "network.usagi.unvet.desktop",
  "build": {
   "frontendDist": "../dist",
@@ -10,7 +10,7 @@
  "app": {
   "windows": [
    {
-    "title": "UNVET Desktop",
+    "title": "U.N. Virtual Eye Tracker",
     "width": 1260,
     "height": 860,
     "minWidth": 1260,

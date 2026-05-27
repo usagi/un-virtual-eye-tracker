@@ -6,8 +6,15 @@ The format is based on Keep a Changelog, and this project follows Semantic Versi
 
 ## [Unreleased]
 
+### Changed
+
+- Breaking: VMC/OSC and UNMF/Z input pitch is no longer inverted during output mapping, aligning pitch direction with the sender's pose direction.
+
 ### Added
 
+- Desktop GUI now uses a UN-series style app shell with topbar status, side-rail section navigation, and denser operational readouts aligned with the newer UN Avatar / UN Motion Supervisor Console structure.
+- Desktop GUI live pose diagram with raw/mapped yaw-pitch vectors and compact input endpoint readout for faster tracking direction diagnosis.
+- UNMF/Z input support: desktop and CLI runtimes can now subscribe to configurable UNMF/Z base keys and topic modes, then combine partial `UNMotionFrame` head/eye updates from filtered publishers as a tracking source.
 - ETS2 / ATS Relative output backend now exposes a dedicated "Auto return speed" angular velocity setting that controls the speed at which the accumulated yaw/pitch are returned toward center when Auto return to center fires. The default is 60 deg/sec, slower than the regular Speed (120 deg/sec by default), avoiding the abrupt center-snap that could feel disorienting in v1.4.0.
 
 ### Fixed

@@ -6,7 +6,7 @@ use std::{
 };
 
 use tracing::{info, warn};
-use unvet_config::{AppConfig, InputSource, MappingBlendPreset, MappingConfig, MappingCurvePreset, VmcOscPassthroughMode};
+use unvet_config::{AppConfig, InputSource, MappingBlendPreset, MappingConfig, MappingCurvePreset, UnmfZTopicMode, VmcOscPassthroughMode};
 use unvet_core::{
  AppResult,
  calibration::NeutralPoseCalibration,
@@ -17,6 +17,7 @@ use unvet_core::{
  ports::InputReceiver,
 };
 use unvet_input_ifacialmocap::{IfacialMocapReceiver, ReceiverOptions};
+use unvet_input_unmf_z::{ReceiverOptions as UnmfZReceiverOptions, UnmfZReceiver};
 use unvet_input_vmc_osc::{
  PassthroughMode as VmcReceiverPassthroughMode, PassthroughOptions as VmcReceiverPassthroughOptions,
  ReceiverOptions as VmcOscReceiverOptions, VmcOscReceiver,
@@ -28,6 +29,7 @@ const OUTPUT_EASING_ALPHA_MAX: f32 = 1.0;
 
 enum ActiveInputReceiver {
  IfacialMocap(IfacialMocapReceiver),
+ UnmfZ(UnmfZReceiver),
  VmcOsc(VmcOscReceiver),
 }
 
@@ -54,12 +56,14 @@ impl ActiveInputReceiver {
     };
     Self::VmcOsc(VmcOscReceiver::new(options))
    },
+   InputSource::UnmfZ => Self::UnmfZ(UnmfZReceiver::new(to_unmf_z_receiver_options(&config.input))),
   }
  }
 
  fn connect(&mut self) -> AppResult<()> {
   match self {
    Self::IfacialMocap(receiver) => receiver.connect(),
+   Self::UnmfZ(receiver) => receiver.connect(),
    Self::VmcOsc(receiver) => receiver.connect(),
   }
  }
@@ -67,6 +71,7 @@ impl ActiveInputReceiver {
  fn poll_frame(&mut self) -> Option<TrackingFrame> {
   match self {
    Self::IfacialMocap(receiver) => receiver.poll_frame(),
+   Self::UnmfZ(receiver) => receiver.poll_frame(),
    Self::VmcOsc(receiver) => receiver.poll_frame(),
   }
  }
@@ -74,6 +79,7 @@ impl ActiveInputReceiver {
  fn is_active(&self) -> bool {
   match self {
    Self::IfacialMocap(receiver) => receiver.is_active(),
+   Self::UnmfZ(receiver) => receiver.is_active(),
    Self::VmcOsc(receiver) => receiver.is_active(),
   }
  }
@@ -81,9 +87,21 @@ impl ActiveInputReceiver {
  fn source_name(&self) -> &'static str {
   match self {
    Self::IfacialMocap(receiver) => receiver.source_name(),
+   Self::UnmfZ(receiver) => receiver.source_name(),
    Self::VmcOsc(receiver) => receiver.source_name(),
   }
  }
+}
+
+fn to_unmf_z_receiver_options(config: &unvet_config::InputConfig) -> UnmfZReceiverOptions {
+ let mut options = UnmfZReceiverOptions::default();
+ options.base_key_expr = config.input_unmf_z_key();
+ options.topic_mode = match config.unmf_z_topic_mode {
+  UnmfZTopicMode::Frame => un_motion_frame_zenoh::TopicMode::Frame,
+  UnmfZTopicMode::ByPrimarySource => un_motion_frame_zenoh::TopicMode::ByPrimarySource,
+  UnmfZTopicMode::ByStreamId => un_motion_frame_zenoh::TopicMode::ByStreamId,
+ };
+ options
 }
 
 fn default_config_path() -> PathBuf {
@@ -104,7 +122,7 @@ fn build_output_frame(frame: TrackingFrame, mapping: &MappingConfig, input_sourc
    // iFacialMocap reports horizontal/vertical in an axis order opposite to our internal yaw/pitch labels.
    (frame.eye_pitch_deg, frame.eye_yaw_deg, frame.head_pitch_deg, frame.head_yaw_deg)
   },
-  InputSource::VmcOsc => (frame.eye_yaw_deg, frame.eye_pitch_deg, frame.head_yaw_deg, frame.head_pitch_deg),
+  InputSource::VmcOsc | InputSource::UnmfZ => (frame.eye_yaw_deg, -frame.eye_pitch_deg, frame.head_yaw_deg, -frame.head_pitch_deg),
  };
 
  let mixed_yaw = mix_eye_and_head(eye_yaw_deg, head_yaw_deg, yaw_mix);
@@ -298,5 +316,43 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
   }
 
   thread::sleep(poll_interval);
+ }
+}
+
+#[cfg(test)]
+mod tests {
+ use super::*;
+ use unvet_core::model::RawTrackingFrame;
+
+ fn tracking_frame(yaw: f32, pitch: f32) -> TrackingFrame {
+  TrackingFrame::from_raw(RawTrackingFrame {
+   timestamp_ms: 0,
+   head_yaw_deg: yaw,
+   head_pitch_deg: pitch,
+   head_roll_deg: 0.0,
+   eye_yaw_deg: Some(yaw),
+   eye_pitch_deg: Some(pitch),
+   left_eye_yaw_deg: Some(yaw),
+   left_eye_pitch_deg: Some(pitch),
+   right_eye_yaw_deg: Some(yaw),
+   right_eye_pitch_deg: Some(pitch),
+   reported_confidence: Some(1.0),
+   reported_active: Some(true),
+  })
+ }
+
+ #[test]
+ fn vmc_family_pitch_is_flipped_for_output_mapping() {
+  let mut mapping = MappingConfig::default();
+  mapping.response_curve_preset = MappingCurvePreset::Linear;
+  mapping.deadzone_percent = 0.0;
+
+  let vmc = build_output_frame(tracking_frame(10.0, -10.0), &mapping, InputSource::VmcOsc);
+  let unmf_z = build_output_frame(tracking_frame(10.0, -10.0), &mapping, InputSource::UnmfZ);
+
+  assert!(vmc.look_yaw_norm > 0.0);
+  assert!(unmf_z.look_yaw_norm > 0.0);
+  assert!(vmc.look_pitch_norm > 0.0);
+  assert!(unmf_z.look_pitch_norm > 0.0);
  }
 }

@@ -1,6 +1,10 @@
 import { invoke } from "@tauri-apps/api/core";
 
-export type InputSource = "ifacialmocap_udp" | "ifacialmocap_tcp" | "vmc_osc";
+export type InputSource =
+  | "ifacialmocap_udp"
+  | "ifacialmocap_tcp"
+  | "vmc_osc"
+  | "unmf_z";
 export type OutputBackendKind =
   | "ets2"
   | "ets2_relative"
@@ -9,7 +13,14 @@ export type OutputBackendKind =
   | "touch";
 export type OutputSendFilterMode = "unrestricted" | "foreground_process";
 export type VmcOscPassthroughMode = "raw_udp_forward";
+export type UnmfZTopicMode = "frame" | "by_primary_source" | "by_stream_id";
 export type ClutchHotkeyMode = "toggle" | "press_on_release_off";
+export type ThemeMode = "system" | "light" | "dark";
+
+export type AppSettings = {
+  themeMode: ThemeMode;
+  locale: string;
+};
 
 export type RuntimeSnapshot = {
   inputConnected: boolean;
@@ -21,6 +32,8 @@ export type RuntimeSnapshot = {
   paused: boolean;
   inputSource: InputSource;
   vmcOscPort: number;
+  unmfZKey: string;
+  unmfZTopicMode: UnmfZTopicMode;
   vmcOscPassthroughEnabled: boolean;
   vmcOscPassthroughMode: VmcOscPassthroughMode;
   vmcOscPassthroughTargets: string[];
@@ -62,6 +75,7 @@ export type RuntimeSnapshot = {
   active: boolean;
   lastError: string | null;
   updatedAtMs: number;
+  configUpgradePending: boolean;
 };
 
 const invokeRuntime = <T>(command: string, args?: Record<string, unknown>) =>
@@ -69,6 +83,18 @@ const invokeRuntime = <T>(command: string, args?: Record<string, unknown>) =>
 
 export const getRuntimeSnapshot = () =>
   invokeRuntime<RuntimeSnapshot>("get_runtime_snapshot");
+
+export const getAppSettings = () =>
+  invokeRuntime<AppSettings>("get_app_settings");
+
+export const syncAppSettings = (settings: AppSettings) =>
+  invokeRuntime<AppSettings>("sync_app_settings", { settings });
+
+export const getAvailableLocales = () =>
+  invokeRuntime<string[]>("i18n_available_locales");
+
+export const resolveDefaultLocale = () =>
+  invokeRuntime<string>("i18n_resolve_default_locale");
 
 export const setOutputEnabled = (enabled: boolean) =>
   invokeRuntime<void>("set_output_enabled", { enabled });
@@ -139,6 +165,9 @@ export const setOutputAxisInversion = (
     invertPitch,
   });
 
+export const resolveV2PitchMigration = (invertExistingPitch: boolean) =>
+  invokeRuntime<void>("resolve_v2_pitch_migration", { invertExistingPitch });
+
 export const setOutputEasing = (enabled: boolean, alpha: number) =>
   invokeRuntime<void>("set_output_easing", {
     enabled,
@@ -153,6 +182,12 @@ export const setInputSource = (source: InputSource) =>
 
 export const setVmcOscPort = (port: number) =>
   invokeRuntime<void>("set_vmc_osc_port", { port });
+
+export const setUnmfZKey = (key: string) =>
+  invokeRuntime<void>("set_unmf_z_key", { key });
+
+export const setUnmfZTopicMode = (mode: UnmfZTopicMode) =>
+  invokeRuntime<void>("set_unmf_z_topic_mode", { mode });
 
 export const setVmcOscPassthroughEnabled = (enabled: boolean) =>
   invokeRuntime<void>("set_vmc_osc_passthrough_enabled", { enabled });

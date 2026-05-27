@@ -1,6 +1,7 @@
 use std::{
  collections::HashSet,
  path::PathBuf,
+ str::FromStr,
  sync::{Arc, Mutex},
  thread,
  time::{Duration, Instant, SystemTime, UNIX_EPOCH},
@@ -9,11 +10,12 @@ use std::{
 #[cfg(target_os = "windows")]
 use std::process::{Child, Command, Stdio};
 
-use serde::Serialize;
-use tauri::State;
+use serde::{Deserialize, Serialize};
+use tauri::{AppHandle, Manager, State};
+use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 use unvet_config::{
  AppConfig, ClutchHotkeyMode, InputConfig, InputSource, MappingBlendPreset, MappingConfig, MappingCurvePreset, OutputBackendKind,
- OutputSendFilterConfig, OutputSendFilterMode, VmcOscPassthroughConfig, VmcOscPassthroughMode,
+ OutputSendFilterConfig, OutputSendFilterMode, UnmfZTopicMode, VmcOscPassthroughConfig, VmcOscPassthroughMode, CURRENT_CONFIG_VERSION,
 };
 use unvet_core::{
  calibration::NeutralPoseCalibration,
@@ -24,11 +26,16 @@ use unvet_core::{
  AppResult,
 };
 use unvet_input_ifacialmocap::{IfacialMocapReceiver, ReceiverOptions};
+use unvet_input_unmf_z::{ReceiverOptions as UnmfZReceiverOptions, UnmfZReceiver};
 use unvet_input_vmc_osc::{
  PassthroughMode as VmcReceiverPassthroughMode, PassthroughOptions as VmcReceiverPassthroughOptions,
  ReceiverOptions as VmcOscReceiverOptions, VmcOscReceiver,
 };
 use unvet_output::{list_running_process_names, OutputBackendLayer, SendFilterStatus};
+
+mod i18n;
+
+rust_i18n::i18n!("locales", fallback = "ja-JP", backend = (*crate::i18n::UN_I18N_STORE).clone());
 
 #[cfg(target_os = "windows")]
 use winreg::{enums::HKEY_CURRENT_USER, RegKey};
@@ -55,6 +62,7 @@ const TRACKIR_INSTALLER_REG_VALUE: &str = "Path";
 
 enum RuntimeInputReceiver {
  IfacialMocap(IfacialMocapReceiver),
+ UnmfZ(UnmfZReceiver),
  VmcOsc(VmcOscReceiver),
 }
 
@@ -75,12 +83,14 @@ impl RuntimeInputReceiver {
     options.passthrough = to_vmc_receiver_passthrough_options(passthrough);
     Self::VmcOsc(VmcOscReceiver::new(options))
    },
+   InputSource::UnmfZ => Self::UnmfZ(UnmfZReceiver::new(to_unmf_z_receiver_options(config))),
   }
  }
 
  fn connect(&mut self) -> AppResult<()> {
   match self {
    Self::IfacialMocap(receiver) => receiver.connect(),
+   Self::UnmfZ(receiver) => receiver.connect(),
    Self::VmcOsc(receiver) => receiver.connect(),
   }
  }
@@ -88,6 +98,7 @@ impl RuntimeInputReceiver {
  fn disconnect(&mut self) {
   match self {
    Self::IfacialMocap(receiver) => receiver.disconnect(),
+   Self::UnmfZ(receiver) => receiver.disconnect(),
    Self::VmcOsc(receiver) => receiver.disconnect(),
   }
  }
@@ -95,6 +106,7 @@ impl RuntimeInputReceiver {
  fn poll_frame(&mut self) -> Option<TrackingFrame> {
   match self {
    Self::IfacialMocap(receiver) => receiver.poll_frame(),
+   Self::UnmfZ(receiver) => receiver.poll_frame(),
    Self::VmcOsc(receiver) => receiver.poll_frame(),
   }
  }
@@ -102,6 +114,7 @@ impl RuntimeInputReceiver {
  fn is_active(&self) -> bool {
   match self {
    Self::IfacialMocap(receiver) => receiver.is_active(),
+   Self::UnmfZ(receiver) => receiver.is_active(),
    Self::VmcOsc(receiver) => receiver.is_active(),
   }
  }
@@ -131,6 +144,30 @@ impl RuntimeInputReceiver {
      options.host, options.udp_port, loopback_hint
     ))
    },
+   Self::UnmfZ(receiver) => {
+    let stats = receiver.stats();
+    if stats.frames_emitted > 0 {
+     return None;
+    }
+
+    if let Some(error) = stats.last_error.clone() {
+     return Some(format!("UNMF/Z frames were received but ignored: {error}"));
+    }
+
+    let subscribe_key = stats
+     .last_subscribe_key_expr
+     .as_deref()
+     .unwrap_or(receiver.options().base_key_expr.as_str());
+    if stats.messages_received > 0 {
+     return Some(format!(
+      "UNMF/Z frames received on {subscribe_key}, waiting for a usable head pose to combine with partial tracking data"
+     ));
+    }
+
+    Some(format!(
+     "no UNMF/Z frames received yet on {subscribe_key}; verify the publisher key and topic mode"
+    ))
+   },
    Self::VmcOsc(receiver) => {
     let stats = receiver.stats();
     if stats.frames_emitted > 0 {
@@ -157,6 +194,31 @@ impl RuntimeInputReceiver {
  }
 }
 
+fn to_unmf_z_receiver_options(config: &InputConfig) -> UnmfZReceiverOptions {
+ let mut options = UnmfZReceiverOptions::default();
+ let key = config.input_unmf_z_key();
+ options.base_key_expr = key;
+ options.topic_mode = to_unmf_z_topic_mode(config.unmf_z_topic_mode);
+ options
+}
+
+fn normalize_unmf_z_key(key: &str) -> String {
+ let trimmed = key.trim().trim_end_matches('/');
+ if trimmed.is_empty() {
+  "un-motion/frame".to_owned()
+ } else {
+  trimmed.to_owned()
+ }
+}
+
+fn to_unmf_z_topic_mode(mode: UnmfZTopicMode) -> un_motion_frame_zenoh::TopicMode {
+ match mode {
+  UnmfZTopicMode::Frame => un_motion_frame_zenoh::TopicMode::Frame,
+  UnmfZTopicMode::ByPrimarySource => un_motion_frame_zenoh::TopicMode::ByPrimarySource,
+  UnmfZTopicMode::ByStreamId => un_motion_frame_zenoh::TopicMode::ByStreamId,
+ }
+}
+
 fn to_vmc_receiver_passthrough_options(config: &VmcOscPassthroughConfig) -> VmcReceiverPassthroughOptions {
  VmcReceiverPassthroughOptions {
   enabled: config.enabled,
@@ -179,6 +241,8 @@ struct RuntimeSnapshot {
  paused: bool,
  input_source: InputSource,
  vmc_osc_port: u16,
+ unmf_z_key: String,
+ unmf_z_topic_mode: UnmfZTopicMode,
  vmc_osc_passthrough_enabled: bool,
  vmc_osc_passthrough_mode: VmcOscPassthroughMode,
  vmc_osc_passthrough_targets: Vec<String>,
@@ -220,226 +284,123 @@ struct RuntimeSnapshot {
  active: bool,
  last_error: Option<String>,
  updated_at_ms: u64,
+ config_upgrade_pending: bool,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct AppSettings {
+ theme_mode: String,
+ locale: String,
 }
 
 impl RuntimeSnapshot {
- fn from_config(config: &AppConfig) -> Self {
-  let restore = config.runtime.persist_session_settings;
+ fn from_config(config: &AppConfig, config_upgrade_pending: bool) -> Self {
   Self {
    input_connected: false,
-   output_enabled: if restore { config.output.enabled } else { true },
+   output_enabled: config.output.enabled,
    output_clutch_engaged: true,
    output_clutch_hotkey: config.runtime.hotkey_toggle.clone(),
    output_clutch_hotkey_mode: config.runtime.clutch_hotkey_mode,
-   persist_session_settings: restore,
+   persist_session_settings: true,
    paused: false,
-   input_source: if restore { config.input.source } else { InputSource::default() },
+   input_source: config.input.source,
    vmc_osc_port: config.input.vmc_osc_port,
-   vmc_osc_passthrough_enabled: if restore {
-    config.vmc_osc_passthrough.enabled
-   } else {
-    VmcOscPassthroughConfig::default().enabled
-   },
+   unmf_z_key: config.input.input_unmf_z_key(),
+   unmf_z_topic_mode: config.input.unmf_z_topic_mode,
+   vmc_osc_passthrough_enabled: config.vmc_osc_passthrough.enabled,
    vmc_osc_passthrough_mode: config.vmc_osc_passthrough.mode,
-   vmc_osc_passthrough_targets: if restore {
-    config.vmc_osc_passthrough.targets.clone()
-   } else {
-    VmcOscPassthroughConfig::default().targets
-   },
-   output_backend: if restore {
-    config.output.backend
-   } else {
-    OutputBackendKind::default()
-   },
-   output_send_filter_mode: if restore {
-    config.output.send_filter.mode
-   } else {
-    OutputSendFilterMode::default()
-   },
-   output_send_filter_process_names: if restore {
-    config.output.send_filter.process_names.clone()
-   } else {
-    Vec::new()
-   },
-   output_send_filter_allowed: if restore {
-    matches!(config.output.send_filter.mode, OutputSendFilterMode::Unrestricted)
-   } else {
-    true
-   },
+   vmc_osc_passthrough_targets: config.vmc_osc_passthrough.targets.clone(),
+   output_backend: config.output.backend,
+   output_send_filter_mode: config.output.send_filter.mode,
+   output_send_filter_process_names: config.output.send_filter.process_names.clone(),
+   output_send_filter_allowed: matches!(config.output.send_filter.mode, OutputSendFilterMode::Unrestricted),
    output_send_filter_active_process: None,
-   yaw_pos_output_multiplier: if restore {
-    config
-     .mapping
-     .yaw_pos_output_multiplier
-     .clamp(AXIS_OUTPUT_RANGE_MIN, AXIS_OUTPUT_RANGE_MAX)
-   } else {
-    1.0
-   },
-   yaw_neg_output_multiplier: if restore {
-    config
-     .mapping
-     .yaw_neg_output_multiplier
-     .clamp(AXIS_OUTPUT_RANGE_MIN, AXIS_OUTPUT_RANGE_MAX)
-   } else {
-    1.0
-   },
-   pitch_pos_output_multiplier: if restore {
-    config
-     .mapping
-     .pitch_pos_output_multiplier
-     .clamp(AXIS_OUTPUT_RANGE_MIN, AXIS_OUTPUT_RANGE_MAX)
-   } else {
-    1.0
-   },
-   pitch_neg_output_multiplier: if restore {
-    config
-     .mapping
-     .pitch_neg_output_multiplier
-     .clamp(AXIS_OUTPUT_RANGE_MIN, AXIS_OUTPUT_RANGE_MAX)
-   } else {
-    1.0
-   },
-   yaw_pos_input_deadzone: if restore {
-    config
-     .mapping
-     .yaw_pos_input_deadzone
-     .clamp(AXIS_INPUT_DEADZONE_MIN, AXIS_INPUT_DEADZONE_MAX)
-   } else {
-    0.0
-   },
-   yaw_neg_input_deadzone: if restore {
-    config
-     .mapping
-     .yaw_neg_input_deadzone
-     .clamp(AXIS_INPUT_DEADZONE_MIN, AXIS_INPUT_DEADZONE_MAX)
-   } else {
-    0.0
-   },
-   pitch_pos_input_deadzone: if restore {
-    config
-     .mapping
-     .pitch_pos_input_deadzone
-     .clamp(AXIS_INPUT_DEADZONE_MIN, AXIS_INPUT_DEADZONE_MAX)
-   } else {
-    0.0
-   },
-   pitch_neg_input_deadzone: if restore {
-    config
-     .mapping
-     .pitch_neg_input_deadzone
-     .clamp(AXIS_INPUT_DEADZONE_MIN, AXIS_INPUT_DEADZONE_MAX)
-   } else {
-    0.0
-   },
-   yaw_pos_input_range_end: if restore {
-    config
-     .mapping
-     .yaw_pos_input_range_end
-     .clamp(AXIS_INPUT_DEADZONE_MIN, AXIS_INPUT_DEADZONE_MAX)
-   } else {
-    1.0
-   },
-   yaw_neg_input_range_end: if restore {
-    config
-     .mapping
-     .yaw_neg_input_range_end
-     .clamp(AXIS_INPUT_DEADZONE_MIN, AXIS_INPUT_DEADZONE_MAX)
-   } else {
-    1.0
-   },
-   pitch_pos_input_range_end: if restore {
-    config
-     .mapping
-     .pitch_pos_input_range_end
-     .clamp(AXIS_INPUT_DEADZONE_MIN, AXIS_INPUT_DEADZONE_MAX)
-   } else {
-    1.0
-   },
-   pitch_neg_input_range_end: if restore {
-    config
-     .mapping
-     .pitch_neg_input_range_end
-     .clamp(AXIS_INPUT_DEADZONE_MIN, AXIS_INPUT_DEADZONE_MAX)
-   } else {
-    1.0
-   },
-   yaw_pos_output_range_start: if restore {
-    config
-     .mapping
-     .yaw_pos_output_range_start
-     .clamp(AXIS_OUTPUT_RANGE_MIN, AXIS_OUTPUT_RANGE_MAX)
-   } else {
-    0.0
-   },
-   yaw_neg_output_range_start: if restore {
-    config
-     .mapping
-     .yaw_neg_output_range_start
-     .clamp(AXIS_OUTPUT_RANGE_MIN, AXIS_OUTPUT_RANGE_MAX)
-   } else {
-    0.0
-   },
-   pitch_pos_output_range_start: if restore {
-    config
-     .mapping
-     .pitch_pos_output_range_start
-     .clamp(AXIS_OUTPUT_RANGE_MIN, AXIS_OUTPUT_RANGE_MAX)
-   } else {
-    0.0
-   },
-   pitch_neg_output_range_start: if restore {
-    config
-     .mapping
-     .pitch_neg_output_range_start
-     .clamp(AXIS_OUTPUT_RANGE_MIN, AXIS_OUTPUT_RANGE_MAX)
-   } else {
-    0.0
-   },
-   ets2_relative_angular_velocity_deg_per_sec: if restore {
-    config
-     .mapping
-     .ets2_relative_angular_velocity_deg_per_sec
-     .clamp(ETS2_RELATIVE_ANGULAR_VELOCITY_MIN, ETS2_RELATIVE_ANGULAR_VELOCITY_MAX)
-   } else {
-    MappingConfig::default().ets2_relative_angular_velocity_deg_per_sec
-   },
-   ets2_relative_accumulation_reset_enabled: if restore {
-    config.mapping.ets2_relative_accumulation_reset_enabled
-   } else {
-    false
-   },
-   ets2_relative_accumulation_reset_timeout_secs: if restore {
-    config.mapping.ets2_relative_accumulation_reset_timeout_secs.clamp(
-     ETS2_RELATIVE_ACCUMULATION_RESET_TIMEOUT_MIN,
-     ETS2_RELATIVE_ACCUMULATION_RESET_TIMEOUT_MAX,
-    )
-   } else {
-    MappingConfig::default().ets2_relative_accumulation_reset_timeout_secs
-   },
-   ets2_relative_auto_return_angular_velocity_deg_per_sec: if restore {
-    config
-     .mapping
-     .ets2_relative_auto_return_angular_velocity_deg_per_sec
-     .clamp(ETS2_RELATIVE_ANGULAR_VELOCITY_MIN, ETS2_RELATIVE_ANGULAR_VELOCITY_MAX)
-   } else {
-    MappingConfig::default().ets2_relative_auto_return_angular_velocity_deg_per_sec
-   },
-   spike_rejection_enabled: if restore {
-    config.input_filter.spike_rejection_enabled
-   } else {
-    false
-   },
-   invert_output_yaw: if restore { config.mapping.invert_output_yaw } else { false },
-   invert_output_pitch: if restore { config.mapping.invert_output_pitch } else { false },
-   output_easing_enabled: if restore { config.mapping.output_easing_enabled } else { true },
-   output_easing_alpha: if restore {
-    config
-     .mapping
-     .smoothing_alpha
-     .clamp(OUTPUT_EASING_ALPHA_MIN, OUTPUT_EASING_ALPHA_MAX)
-   } else {
-    0.18
-   },
+   yaw_pos_output_multiplier: config
+    .mapping
+    .yaw_pos_output_multiplier
+    .clamp(AXIS_OUTPUT_RANGE_MIN, AXIS_OUTPUT_RANGE_MAX),
+   yaw_neg_output_multiplier: config
+    .mapping
+    .yaw_neg_output_multiplier
+    .clamp(AXIS_OUTPUT_RANGE_MIN, AXIS_OUTPUT_RANGE_MAX),
+   pitch_pos_output_multiplier: config
+    .mapping
+    .pitch_pos_output_multiplier
+    .clamp(AXIS_OUTPUT_RANGE_MIN, AXIS_OUTPUT_RANGE_MAX),
+   pitch_neg_output_multiplier: config
+    .mapping
+    .pitch_neg_output_multiplier
+    .clamp(AXIS_OUTPUT_RANGE_MIN, AXIS_OUTPUT_RANGE_MAX),
+   yaw_pos_input_deadzone: config
+    .mapping
+    .yaw_pos_input_deadzone
+    .clamp(AXIS_INPUT_DEADZONE_MIN, AXIS_INPUT_DEADZONE_MAX),
+   yaw_neg_input_deadzone: config
+    .mapping
+    .yaw_neg_input_deadzone
+    .clamp(AXIS_INPUT_DEADZONE_MIN, AXIS_INPUT_DEADZONE_MAX),
+   pitch_pos_input_deadzone: config
+    .mapping
+    .pitch_pos_input_deadzone
+    .clamp(AXIS_INPUT_DEADZONE_MIN, AXIS_INPUT_DEADZONE_MAX),
+   pitch_neg_input_deadzone: config
+    .mapping
+    .pitch_neg_input_deadzone
+    .clamp(AXIS_INPUT_DEADZONE_MIN, AXIS_INPUT_DEADZONE_MAX),
+   yaw_pos_input_range_end: config
+    .mapping
+    .yaw_pos_input_range_end
+    .clamp(AXIS_INPUT_DEADZONE_MIN, AXIS_INPUT_DEADZONE_MAX),
+   yaw_neg_input_range_end: config
+    .mapping
+    .yaw_neg_input_range_end
+    .clamp(AXIS_INPUT_DEADZONE_MIN, AXIS_INPUT_DEADZONE_MAX),
+   pitch_pos_input_range_end: config
+    .mapping
+    .pitch_pos_input_range_end
+    .clamp(AXIS_INPUT_DEADZONE_MIN, AXIS_INPUT_DEADZONE_MAX),
+   pitch_neg_input_range_end: config
+    .mapping
+    .pitch_neg_input_range_end
+    .clamp(AXIS_INPUT_DEADZONE_MIN, AXIS_INPUT_DEADZONE_MAX),
+   yaw_pos_output_range_start: config
+    .mapping
+    .yaw_pos_output_range_start
+    .clamp(AXIS_OUTPUT_RANGE_MIN, AXIS_OUTPUT_RANGE_MAX),
+   yaw_neg_output_range_start: config
+    .mapping
+    .yaw_neg_output_range_start
+    .clamp(AXIS_OUTPUT_RANGE_MIN, AXIS_OUTPUT_RANGE_MAX),
+   pitch_pos_output_range_start: config
+    .mapping
+    .pitch_pos_output_range_start
+    .clamp(AXIS_OUTPUT_RANGE_MIN, AXIS_OUTPUT_RANGE_MAX),
+   pitch_neg_output_range_start: config
+    .mapping
+    .pitch_neg_output_range_start
+    .clamp(AXIS_OUTPUT_RANGE_MIN, AXIS_OUTPUT_RANGE_MAX),
+   ets2_relative_angular_velocity_deg_per_sec: config
+    .mapping
+    .ets2_relative_angular_velocity_deg_per_sec
+    .clamp(ETS2_RELATIVE_ANGULAR_VELOCITY_MIN, ETS2_RELATIVE_ANGULAR_VELOCITY_MAX),
+   ets2_relative_accumulation_reset_enabled: config.mapping.ets2_relative_accumulation_reset_enabled,
+   ets2_relative_accumulation_reset_timeout_secs: config.mapping.ets2_relative_accumulation_reset_timeout_secs.clamp(
+    ETS2_RELATIVE_ACCUMULATION_RESET_TIMEOUT_MIN,
+    ETS2_RELATIVE_ACCUMULATION_RESET_TIMEOUT_MAX,
+   ),
+   ets2_relative_auto_return_angular_velocity_deg_per_sec: config
+    .mapping
+    .ets2_relative_auto_return_angular_velocity_deg_per_sec
+    .clamp(ETS2_RELATIVE_ANGULAR_VELOCITY_MIN, ETS2_RELATIVE_ANGULAR_VELOCITY_MAX),
+   spike_rejection_enabled: config.input_filter.spike_rejection_enabled,
+   invert_output_yaw: config.mapping.invert_output_yaw,
+   invert_output_pitch: config.mapping.invert_output_pitch,
+   output_easing_enabled: config.mapping.output_easing_enabled,
+   output_easing_alpha: config
+    .mapping
+    .smoothing_alpha
+    .clamp(OUTPUT_EASING_ALPHA_MIN, OUTPUT_EASING_ALPHA_MAX),
    look_yaw_norm: 0.0,
    look_pitch_norm: 0.0,
    look_yaw_norm_raw: 0.0,
@@ -448,6 +409,7 @@ impl RuntimeSnapshot {
    active: false,
    last_error: None,
    updated_at_ms: now_millis(),
+   config_upgrade_pending,
   }
  }
 }
@@ -457,6 +419,8 @@ struct RuntimeShared {
  config_path: PathBuf,
  desired_input_source: InputSource,
  desired_vmc_osc_port: u16,
+ desired_unmf_z_key: String,
+ desired_unmf_z_topic_mode: UnmfZTopicMode,
  desired_vmc_osc_passthrough_enabled: bool,
  desired_vmc_osc_passthrough_mode: VmcOscPassthroughMode,
  desired_vmc_osc_passthrough_targets: Vec<String>,
@@ -501,13 +465,15 @@ struct RuntimeState {
 }
 
 impl RuntimeState {
- fn new(config: &AppConfig, config_path: PathBuf) -> Self {
-  let snapshot = RuntimeSnapshot::from_config(config);
+ fn new(config: &AppConfig, config_path: PathBuf, config_upgrade_pending: bool) -> Self {
+  let snapshot = RuntimeSnapshot::from_config(config, config_upgrade_pending);
   Self {
    shared: Arc::new(Mutex::new(RuntimeShared {
     config_path,
     desired_input_source: snapshot.input_source,
     desired_vmc_osc_port: snapshot.vmc_osc_port,
+    desired_unmf_z_key: snapshot.unmf_z_key.clone(),
+    desired_unmf_z_topic_mode: snapshot.unmf_z_topic_mode,
     desired_vmc_osc_passthrough_enabled: snapshot.vmc_osc_passthrough_enabled,
     desired_vmc_osc_passthrough_mode: snapshot.vmc_osc_passthrough_mode,
     desired_vmc_osc_passthrough_targets: snapshot.vmc_osc_passthrough_targets.clone(),
@@ -556,6 +522,8 @@ impl RuntimeState {
 struct RuntimeDesired {
  input_source: InputSource,
  vmc_osc_port: u16,
+ unmf_z_key: String,
+ unmf_z_topic_mode: UnmfZTopicMode,
  vmc_osc_passthrough_enabled: bool,
  vmc_osc_passthrough_mode: VmcOscPassthroughMode,
  vmc_osc_passthrough_targets: Vec<String>,
@@ -625,11 +593,12 @@ fn set_output_clutch(engaged: bool, state: State<RuntimeState>) {
 }
 
 #[tauri::command]
-fn set_output_clutch_hotkey(hotkey: String, state: State<RuntimeState>) -> Result<(), String> {
+fn set_output_clutch_hotkey(hotkey: String, app: AppHandle, state: State<RuntimeState>) -> Result<(), String> {
  let normalized = hotkey.trim();
  if normalized.is_empty() {
   return Err("hotkey must not be empty".to_owned());
  }
+ register_clutch_global_shortcut(&app, normalized)?;
 
  let mut guard = state.shared.lock().expect("runtime state lock");
  guard.snapshot.output_clutch_hotkey = normalized.to_owned();
@@ -789,6 +758,50 @@ fn set_output_axis_inversion(invert_yaw: bool, invert_pitch: bool, state: State<
 }
 
 #[tauri::command]
+fn resolve_v2_pitch_migration(invert_existing_pitch: bool, state: State<RuntimeState>) {
+ let (config_path, next_invert_pitch, was_pending) = {
+  let mut guard = state.shared.lock().expect("runtime state lock");
+  let was_pending = guard.snapshot.config_upgrade_pending;
+  let next_invert_pitch = if invert_existing_pitch {
+   !guard.snapshot.invert_output_pitch
+  } else {
+   guard.snapshot.invert_output_pitch
+  };
+
+  if was_pending {
+   guard.desired_invert_output_pitch = next_invert_pitch;
+   guard.snapshot.invert_output_pitch = next_invert_pitch;
+   guard.snapshot.config_upgrade_pending = false;
+   guard.snapshot.updated_at_ms = now_millis();
+  }
+
+  (guard.config_path.clone(), next_invert_pitch, was_pending)
+ };
+
+ if !was_pending {
+  return;
+ }
+
+ let result = AppConfig::load_or_default(&config_path)
+  .map(|mut config| {
+   config.config_version = CURRENT_CONFIG_VERSION;
+   if invert_existing_pitch {
+    config.mapping.invert_output_pitch = next_invert_pitch;
+   }
+   config.save_to_path(&config_path)
+  })
+  .and_then(|result| result)
+  .map_err(|error| format!("failed to save v2 migration decision: {error}"));
+
+ if let Err(error) = result {
+  let mut guard = state.shared.lock().expect("runtime state lock");
+  guard.snapshot.config_upgrade_pending = true;
+  guard.snapshot.last_error = Some(error);
+  guard.snapshot.updated_at_ms = now_millis();
+ }
+}
+
+#[tauri::command]
 fn set_output_easing(enabled: bool, alpha: f32, state: State<RuntimeState>) {
  let clamped_alpha = alpha.clamp(OUTPUT_EASING_ALPHA_MIN, OUTPUT_EASING_ALPHA_MAX);
 
@@ -845,6 +858,28 @@ fn set_vmc_osc_port(port: u16, state: State<RuntimeState>) -> Result<(), String>
  drop(guard);
  persist_session_settings_if_enabled_or_set_error(state.inner());
  Ok(())
+}
+
+#[tauri::command]
+fn set_unmf_z_key(key: String, state: State<RuntimeState>) {
+ let normalized_key = normalize_unmf_z_key(&key);
+
+ let mut guard = state.shared.lock().expect("runtime state lock");
+ guard.desired_unmf_z_key = normalized_key.clone();
+ guard.snapshot.unmf_z_key = normalized_key;
+ guard.snapshot.updated_at_ms = now_millis();
+ drop(guard);
+ persist_session_settings_if_enabled_or_set_error(state.inner());
+}
+
+#[tauri::command]
+fn set_unmf_z_topic_mode(mode: UnmfZTopicMode, state: State<RuntimeState>) {
+ let mut guard = state.shared.lock().expect("runtime state lock");
+ guard.desired_unmf_z_topic_mode = mode;
+ guard.snapshot.unmf_z_topic_mode = mode;
+ guard.snapshot.updated_at_ms = now_millis();
+ drop(guard);
+ persist_session_settings_if_enabled_or_set_error(state.inner());
 }
 
 #[tauri::command]
@@ -920,10 +955,119 @@ fn request_recalibration(state: State<RuntimeState>) {
  guard.request_recalibration = true;
 }
 
+#[tauri::command]
+fn get_app_settings(state: State<RuntimeState>) -> Result<AppSettings, String> {
+ let config_path = {
+  let guard = state.shared.lock().expect("runtime state lock");
+  guard.config_path.clone()
+ };
+ let config = AppConfig::load_or_default(&config_path).map_err(|error| format!("failed to load app settings: {error}"))?;
+ Ok(AppSettings {
+  theme_mode: normalize_theme_mode(&config.runtime.theme_mode),
+  locale: normalize_locale(&config.runtime.locale),
+ })
+}
+
+#[tauri::command]
+fn sync_app_settings(settings: AppSettings, state: State<RuntimeState>) -> Result<AppSettings, String> {
+ let config_path = {
+  let guard = state.shared.lock().expect("runtime state lock");
+  guard.config_path.clone()
+ };
+ let mut config = AppConfig::load_or_default(&config_path).map_err(|error| format!("failed to load app settings: {error}"))?;
+ config.runtime.theme_mode = normalize_theme_mode(&settings.theme_mode);
+ config.runtime.locale = normalize_locale(&settings.locale);
+ apply_runtime_locale(&config.runtime.locale);
+ config
+  .save_to_path(&config_path)
+  .map_err(|error| format!("failed to save app settings: {error}"))?;
+ Ok(AppSettings {
+  theme_mode: config.runtime.theme_mode,
+  locale: config.runtime.locale,
+ })
+}
+
+fn normalize_theme_mode(raw: &str) -> String {
+ match raw {
+  "light" | "dark" | "system" => raw.to_owned(),
+  _ => "system".to_owned(),
+ }
+}
+
+fn normalize_locale(raw: &str) -> String {
+ if raw.is_empty() || i18n::UN_I18N_STORE.has_locale(raw) {
+  raw.to_owned()
+ } else {
+  String::new()
+ }
+}
+
+fn apply_runtime_locale(locale: &str) {
+ let normalized = normalize_locale(locale);
+ if normalized.is_empty() {
+  i18n::apply_locale(&i18n::resolve_default_locale(&i18n::UN_I18N_STORE));
+ } else {
+  i18n::apply_locale(&normalized);
+ }
+}
+
+fn parse_global_shortcut(hotkey: &str) -> Result<Shortcut, String> {
+ Shortcut::from_str(hotkey).map_err(|error| format!("invalid global shortcut `{hotkey}`: {error}"))
+}
+
+fn set_live_send_state(shared: &Arc<Mutex<RuntimeShared>>, enabled: bool) {
+ let mut guard = shared.lock().expect("runtime state lock");
+ guard.desired_output_enabled = enabled;
+ guard.desired_output_clutch_engaged = enabled;
+ guard.snapshot.output_enabled = enabled;
+ guard.snapshot.output_clutch_engaged = enabled;
+ guard.snapshot.updated_at_ms = now_millis();
+}
+
+fn handle_clutch_global_shortcut(app: &AppHandle, shortcut_state: ShortcutState) {
+ let runtime_state = app.state::<RuntimeState>();
+ let mode = {
+  let guard = runtime_state.shared.lock().expect("runtime state lock");
+  guard.snapshot.output_clutch_hotkey_mode
+ };
+
+ match (mode, shortcut_state) {
+  (ClutchHotkeyMode::Toggle, ShortcutState::Pressed) => {
+   let next = {
+    let guard = runtime_state.shared.lock().expect("runtime state lock");
+    !(guard.desired_output_enabled && guard.desired_output_clutch_engaged)
+   };
+   set_live_send_state(&runtime_state.shared, next);
+   persist_session_settings_if_enabled_or_set_error(runtime_state.inner());
+  },
+  (ClutchHotkeyMode::PressOnReleaseOff, ShortcutState::Pressed) => {
+   set_live_send_state(&runtime_state.shared, true);
+   persist_session_settings_if_enabled_or_set_error(runtime_state.inner());
+  },
+  (ClutchHotkeyMode::PressOnReleaseOff, ShortcutState::Released) => {
+   set_live_send_state(&runtime_state.shared, false);
+   persist_session_settings_if_enabled_or_set_error(runtime_state.inner());
+  },
+  _ => {},
+ }
+}
+
+fn register_clutch_global_shortcut(app: &AppHandle, hotkey: &str) -> Result<(), String> {
+ let shortcut = parse_global_shortcut(hotkey)?;
+ let global_shortcut = app.global_shortcut();
+ global_shortcut
+  .unregister_all()
+  .map_err(|error| format!("failed to clear global shortcuts: {error}"))?;
+ global_shortcut
+  .register(shortcut)
+  .map_err(|error| format!("failed to register global shortcut `{hotkey}`: {error}"))
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
- let (config, config_path) = load_config_or_default();
- let runtime_state = RuntimeState::new(&config, config_path);
+ let (config, config_path, config_upgrade_pending) = load_config_or_default();
+ apply_runtime_locale(&config.runtime.locale);
+ let runtime_state = RuntimeState::new(&config, config_path, config_upgrade_pending);
 
  #[cfg(target_os = "windows")]
  let _trackir_dummy_process = {
@@ -943,6 +1087,13 @@ pub fn run() {
  spawn_runtime_loop(runtime_state.shared.clone(), config);
 
  tauri::Builder::default()
+  .plugin(
+   tauri_plugin_global_shortcut::Builder::new()
+    .with_handler(|app, _shortcut, event| {
+     handle_clutch_global_shortcut(app, event.state());
+    })
+    .build(),
+  )
   .manage(runtime_state)
   .invoke_handler(tauri::generate_handler![
    get_runtime_snapshot,
@@ -956,10 +1107,13 @@ pub fn run() {
    set_ets2_relative_accumulation_reset,
    set_ets2_relative_auto_return_angular_velocity,
    set_output_axis_inversion,
+   resolve_v2_pitch_migration,
    set_output_easing,
    set_paused,
    set_input_source,
    set_vmc_osc_port,
+   set_unmf_z_key,
+   set_unmf_z_topic_mode,
    set_vmc_osc_passthrough_enabled,
    set_vmc_osc_passthrough_mode,
    set_vmc_osc_passthrough_targets,
@@ -968,12 +1122,25 @@ pub fn run() {
    list_running_processes,
    request_recalibration,
    set_spike_rejection_enabled,
+   get_app_settings,
+   sync_app_settings,
+   i18n::i18n_get_svelte_bundle,
+   i18n::i18n_available_locales,
+   i18n::i18n_resolve_default_locale,
   ])
   .setup(|app| {
    if cfg!(debug_assertions) {
     app
      .handle()
      .plugin(tauri_plugin_log::Builder::default().level(log::LevelFilter::Info).build())?;
+   }
+   let hotkey = {
+    let runtime_state = app.state::<RuntimeState>();
+    let guard = runtime_state.shared.lock().expect("runtime state lock");
+    guard.snapshot.output_clutch_hotkey.clone()
+   };
+   if let Err(error) = register_clutch_global_shortcut(app.handle(), &hotkey) {
+    log::warn!("Global clutch shortcut setup failed: {error}");
    }
    Ok(())
   })
@@ -1086,23 +1253,25 @@ fn start_trackir_dummy_process() -> Result<TrackIrDummyProcess, String> {
  Ok(TrackIrDummyProcess(child))
 }
 
-fn load_config_or_default() -> (AppConfig, PathBuf) {
+fn load_config_or_default() -> (AppConfig, PathBuf, bool) {
  let local_path = PathBuf::from("config/unvet.toml");
  let workspace_path = PathBuf::from("../../config/unvet.toml");
 
  if local_path.exists() {
   if let Ok(config) = AppConfig::load_or_default(&local_path) {
-   return (config, local_path);
+   let upgrade_pending = config.config_version < CURRENT_CONFIG_VERSION;
+   return (config, local_path, upgrade_pending);
   }
  }
 
  if workspace_path.exists() {
   if let Ok(config) = AppConfig::load_or_default(&workspace_path) {
-   return (config, workspace_path);
+   let upgrade_pending = config.config_version < CURRENT_CONFIG_VERSION;
+   return (config, workspace_path, upgrade_pending);
   }
  }
 
- (AppConfig::default(), local_path)
+ (AppConfig::default(), local_path, false)
 }
 
 fn spawn_runtime_loop(shared: Arc<Mutex<RuntimeShared>>, config: AppConfig) {
@@ -1171,9 +1340,7 @@ fn spawn_runtime_loop(shared: Arc<Mutex<RuntimeShared>>, config: AppConfig) {
    .clamp(OUTPUT_EASING_ALPHA_MIN, OUTPUT_EASING_ALPHA_MAX);
   let mut frame_smoother = OutputFrameSmoother::new(active_mapping.smoothing_alpha);
   let mut ets2_relative_mapper = Ets2RelativeMapper::new(active_mapping.ets2_relative_angular_velocity_deg_per_sec);
-  ets2_relative_mapper.set_auto_return_angular_velocity_deg_per_sec(
-   active_mapping.ets2_relative_auto_return_angular_velocity_deg_per_sec,
-  );
+  ets2_relative_mapper.set_auto_return_angular_velocity_deg_per_sec(active_mapping.ets2_relative_auto_return_angular_velocity_deg_per_sec);
   ets2_relative_mapper.set_accumulation_reset(
    active_mapping.ets2_relative_accumulation_reset_enabled,
    active_mapping.ets2_relative_accumulation_reset_timeout_secs,
@@ -1193,7 +1360,11 @@ fn spawn_runtime_loop(shared: Arc<Mutex<RuntimeShared>>, config: AppConfig) {
   let mut last_frame_at = Instant::now();
   let mut forced_idle_output = false;
 
-  if let Err(error) = output_layer.set_enabled(config.output.enabled) {
+  let initial_output_live = {
+   let guard = shared.lock().expect("runtime state lock");
+   guard.desired_output_enabled && !guard.desired_paused && guard.desired_output_clutch_engaged
+  };
+  if let Err(error) = output_layer.set_enabled(initial_output_live) {
    set_snapshot_error(&shared, format!("output init failed: {error}"));
   }
 
@@ -1331,6 +1502,21 @@ fn spawn_runtime_loop(shared: Arc<Mutex<RuntimeShared>>, config: AppConfig) {
    if desired.vmc_osc_passthrough_targets != active_input_passthrough.targets {
     active_input_passthrough.targets = desired.vmc_osc_passthrough_targets.clone();
     if matches!(active_input_source, InputSource::VmcOsc) {
+     input_needs_reconnect = true;
+    }
+   }
+
+   let desired_unmf_z_key = normalize_unmf_z_key(&desired.unmf_z_key);
+   if desired_unmf_z_key != active_input_config.input_unmf_z_key() {
+    active_input_config.unmf_z_key = desired_unmf_z_key;
+    if matches!(active_input_source, InputSource::UnmfZ) {
+     input_needs_reconnect = true;
+    }
+   }
+
+   if desired.unmf_z_topic_mode != active_input_config.unmf_z_topic_mode {
+    active_input_config.unmf_z_topic_mode = desired.unmf_z_topic_mode;
+    if matches!(active_input_source, InputSource::UnmfZ) {
      input_needs_reconnect = true;
     }
    }
@@ -1628,6 +1814,8 @@ fn consume_desired(shared: &Arc<Mutex<RuntimeShared>>) -> RuntimeDesired {
  RuntimeDesired {
   input_source: guard.desired_input_source,
   vmc_osc_port: guard.desired_vmc_osc_port,
+  unmf_z_key: guard.desired_unmf_z_key.clone(),
+  unmf_z_topic_mode: guard.desired_unmf_z_topic_mode,
   vmc_osc_passthrough_enabled: guard.desired_vmc_osc_passthrough_enabled,
   vmc_osc_passthrough_mode: guard.desired_vmc_osc_passthrough_mode,
   vmc_osc_passthrough_targets: guard.desired_vmc_osc_passthrough_targets.clone(),
@@ -1773,6 +1961,8 @@ fn persist_session_settings_if_enabled(state: &RuntimeState) -> Result<(), Strin
   persist_session_settings,
   input_source,
   vmc_osc_port,
+  unmf_z_key,
+  unmf_z_topic_mode,
   vmc_osc_passthrough_enabled,
   vmc_osc_passthrough_mode,
   vmc_osc_passthrough_targets,
@@ -1812,6 +2002,8 @@ fn persist_session_settings_if_enabled(state: &RuntimeState) -> Result<(), Strin
    guard.snapshot.persist_session_settings,
    guard.snapshot.input_source,
    guard.snapshot.vmc_osc_port,
+   guard.snapshot.unmf_z_key.clone(),
+   guard.snapshot.unmf_z_topic_mode,
    guard.snapshot.vmc_osc_passthrough_enabled,
    guard.snapshot.vmc_osc_passthrough_mode,
    guard.snapshot.vmc_osc_passthrough_targets.clone(),
@@ -1854,6 +2046,8 @@ fn persist_session_settings_if_enabled(state: &RuntimeState) -> Result<(), Strin
  let mut config = AppConfig::load_or_default(&config_path).map_err(|error| format!("failed to load config for persistence: {error}"))?;
  config.input.source = input_source;
  config.input.vmc_osc_port = vmc_osc_port;
+ config.input.unmf_z_key = normalize_unmf_z_key(&unmf_z_key);
+ config.input.unmf_z_topic_mode = unmf_z_topic_mode;
  config.vmc_osc_passthrough.enabled = vmc_osc_passthrough_enabled;
  config.vmc_osc_passthrough.mode = vmc_osc_passthrough_mode;
  config.vmc_osc_passthrough.targets = vmc_osc_passthrough_targets;
@@ -1886,8 +2080,8 @@ fn persist_session_settings_if_enabled(state: &RuntimeState) -> Result<(), Strin
   ETS2_RELATIVE_ACCUMULATION_RESET_TIMEOUT_MIN,
   ETS2_RELATIVE_ACCUMULATION_RESET_TIMEOUT_MAX,
  );
- config.mapping.ets2_relative_auto_return_angular_velocity_deg_per_sec = ets2_relative_auto_return_angular_velocity_deg_per_sec
-  .clamp(ETS2_RELATIVE_ANGULAR_VELOCITY_MIN, ETS2_RELATIVE_ANGULAR_VELOCITY_MAX);
+ config.mapping.ets2_relative_auto_return_angular_velocity_deg_per_sec =
+  ets2_relative_auto_return_angular_velocity_deg_per_sec.clamp(ETS2_RELATIVE_ANGULAR_VELOCITY_MIN, ETS2_RELATIVE_ANGULAR_VELOCITY_MAX);
  config.mapping.invert_output_yaw = invert_output_yaw;
  config.mapping.invert_output_pitch = invert_output_pitch;
  config.input_filter.spike_rejection_enabled = spike_rejection_enabled;
@@ -2054,7 +2248,7 @@ fn build_output_frame(frame: TrackingFrame, mapping: &MappingConfig, input_sourc
    // iFacialMocap reports horizontal/vertical in an axis order opposite to our internal yaw/pitch labels.
    (frame.eye_pitch_deg, frame.eye_yaw_deg, frame.head_pitch_deg, frame.head_yaw_deg)
   },
-  InputSource::VmcOsc => (frame.eye_yaw_deg, frame.eye_pitch_deg, frame.head_yaw_deg, frame.head_pitch_deg),
+  InputSource::VmcOsc | InputSource::UnmfZ => (frame.eye_yaw_deg, -frame.eye_pitch_deg, frame.head_yaw_deg, -frame.head_pitch_deg),
  };
 
  let mixed_yaw = mix_eye_and_head(eye_yaw_deg, head_yaw_deg, yaw_mix);
@@ -2158,6 +2352,43 @@ mod tests {
    confidence: 1.0,
    active: true,
   }
+ }
+
+ fn tracking_frame(yaw: f32, pitch: f32) -> TrackingFrame {
+  TrackingFrame::from_raw(unvet_core::model::RawTrackingFrame {
+   timestamp_ms: 0,
+   head_yaw_deg: yaw,
+   head_pitch_deg: pitch,
+   head_roll_deg: 0.0,
+   eye_yaw_deg: Some(yaw),
+   eye_pitch_deg: Some(pitch),
+   left_eye_yaw_deg: Some(yaw),
+   left_eye_pitch_deg: Some(pitch),
+   right_eye_yaw_deg: Some(yaw),
+   right_eye_pitch_deg: Some(pitch),
+   reported_confidence: Some(1.0),
+   reported_active: Some(true),
+  })
+ }
+
+ #[test]
+ fn default_clutch_shortcut_parses_as_global_shortcut() {
+  assert!(parse_global_shortcut("Ctrl+Shift+F12").is_ok());
+ }
+
+ #[test]
+ fn vmc_family_pitch_is_flipped_for_output_mapping() {
+  let mut mapping = MappingConfig::default();
+  mapping.response_curve_preset = MappingCurvePreset::Linear;
+  mapping.deadzone_percent = 0.0;
+
+  let vmc = build_output_frame(tracking_frame(10.0, -10.0), &mapping, InputSource::VmcOsc);
+  let unmf_z = build_output_frame(tracking_frame(10.0, -10.0), &mapping, InputSource::UnmfZ);
+
+  assert!(vmc.look_yaw_norm > 0.0);
+  assert!(unmf_z.look_yaw_norm > 0.0);
+  assert!(vmc.look_pitch_norm > 0.0);
+  assert!(unmf_z.look_pitch_norm > 0.0);
  }
 
  #[test]
