@@ -355,7 +355,7 @@ impl Default for RuntimeConfig {
   Self {
    pause_on_unfocused: true,
    persist_session_settings: true,
-   hotkey_toggle: "Ctrl+Shift+E".to_owned(),
+   hotkey_toggle: "Ctrl+Shift+F12".to_owned(),
    hotkey_recalibrate: "Ctrl+Shift+R".to_owned(),
    clutch_hotkey_mode: ClutchHotkeyMode::default(),
    theme_mode: "system".to_owned(),

@@ -2373,7 +2373,7 @@ mod tests {
 
  #[test]
  fn default_clutch_shortcut_parses_as_global_shortcut() {
-  assert!(parse_global_shortcut("Ctrl+Shift+E").is_ok());
+  assert!(parse_global_shortcut("Ctrl+Shift+F12").is_ok());
  }
 
  #[test]

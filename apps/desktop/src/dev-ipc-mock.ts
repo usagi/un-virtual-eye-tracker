@@ -21,7 +21,7 @@ const runtimeSnapshot = {
   inputConnected: false,
   outputEnabled: false,
   outputClutchEngaged: false,
-  outputClutchHotkey: "Ctrl+Shift+E",
+  outputClutchHotkey: "Ctrl+Shift+F12",
   outputClutchHotkeyMode: "toggle",
   persistSessionSettings: false,
   paused: false,

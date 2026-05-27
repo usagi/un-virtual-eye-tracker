@@ -99,7 +99,7 @@
     inputConnected: false,
     outputEnabled: false,
     outputClutchEngaged: true,
-    outputClutchHotkey: "Ctrl+Shift+E",
+    outputClutchHotkey: "Ctrl+Shift+F12",
     outputClutchHotkeyMode: "toggle" as ClutchHotkeyMode,
     persistSessionSettings: true,
     paused: false,
@@ -250,7 +250,7 @@
   let selectedRunningProcess = "";
   let processListBusy = false;
 
-  let clutchHotkeyDraft = "Ctrl+Shift+E";
+  let clutchHotkeyDraft = "Ctrl+Shift+F12";
   let clutchHotkeyDirty = false;
 
   let vmcOscPortDraft = 39539;
@@ -1777,7 +1777,7 @@
             <input
               id="clutch-hotkey-input"
               type="text"
-              placeholder="Ctrl+Shift+E"
+              placeholder="Ctrl+Shift+F12"
               value={clutchHotkeyDraft}
               on:input={onClutchHotkeyInput}
             />
