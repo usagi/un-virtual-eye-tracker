@@ -17,6 +17,15 @@ const SIGNAL_HEAD_YAW_MAX_DEG: f32 = 0.85_f32.to_degrees();
 const SIGNAL_HEAD_PITCH_MAX_DEG: f32 = 0.65_f32.to_degrees();
 const SIGNAL_HEAD_ROLL_MAX_DEG: f32 = 0.55_f32.to_degrees();
 const SIGNAL_EYE_MAX_ANGLE_DEG: f32 = 35.0;
+const SIGNAL_HEAD_YAW: &str = "head.yaw";
+const SIGNAL_HEAD_PITCH: &str = "head.pitch";
+const SIGNAL_HEAD_ROLL: &str = "head.roll";
+const SIGNAL_EYE_YAW: &str = "eye.yaw";
+const SIGNAL_EYE_PITCH: &str = "eye.pitch";
+const SIGNAL_EYE_LEFT_YAW: &str = "eye.left.yaw";
+const SIGNAL_EYE_LEFT_PITCH: &str = "eye.left.pitch";
+const SIGNAL_EYE_RIGHT_YAW: &str = "eye.right.yaw";
+const SIGNAL_EYE_RIGHT_PITCH: &str = "eye.right.pitch";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ConnectionState {
@@ -143,6 +152,32 @@ impl UnmfZReceiver {
   self.stats.frames_ignored = self.stats.frames_ignored.saturating_add(1);
   self.stats.last_error = Some(format!("failed to decode UNMF/Z frame: {error}"));
  }
+
+ fn recv_frame(&self, wait: bool) -> Result<Option<UNMotionFrame>, String> {
+  let Some(subscriber) = &self.subscriber else {
+   return Ok(None);
+  };
+
+  let result = if wait {
+   subscriber.recv_frame_timeout(self.options.poll_timeout)
+  } else {
+   subscriber.try_recv_frame()
+  };
+  result.map_err(|error| error.to_string())
+ }
+
+ fn drain_available_frames(&mut self) {
+  loop {
+   match self.recv_frame(false) {
+    Ok(Some(frame)) => self.process_unmfz_frame(&frame),
+    Ok(None) => break,
+    Err(error) => {
+     self.record_decode_error(error);
+     break;
+    },
+   }
+  }
+ }
 }
 
 impl InputReceiver for UnmfZReceiver {
@@ -153,29 +188,8 @@ impl InputReceiver for UnmfZReceiver {
  fn poll_frame(&mut self) -> Option<TrackingFrame> {
   self.subscriber.as_ref()?;
 
-  if self.options.poll_timeout.is_zero() {
-   loop {
-    let result = {
-     let subscriber = self.subscriber.as_ref()?;
-     subscriber.try_recv_frame()
-    };
-
-    match result {
-     Ok(Some(frame)) => self.process_unmfz_frame(&frame),
-     Ok(None) => break,
-     Err(error) => {
-      self.record_decode_error(error);
-      break;
-     },
-    }
-   }
-  } else {
-   let result = {
-    let subscriber = self.subscriber.as_ref()?;
-    subscriber.recv_frame_timeout(self.options.poll_timeout)
-   };
-
-   match result {
+  if !self.options.poll_timeout.is_zero() {
+   match self.recv_frame(true) {
     Ok(Some(frame)) => self.process_unmfz_frame(&frame),
     Ok(None) => return None,
     Err(error) => {
@@ -183,23 +197,8 @@ impl InputReceiver for UnmfZReceiver {
      return None;
     },
    }
-
-   loop {
-    let result = {
-     let subscriber = self.subscriber.as_ref()?;
-     subscriber.try_recv_frame()
-    };
-
-    match result {
-     Ok(Some(frame)) => self.process_unmfz_frame(&frame),
-     Ok(None) => break,
-     Err(error) => {
-      self.record_decode_error(error);
-      break;
-     },
-    }
-   }
   }
+  self.drain_available_frames();
 
   let Some(frame) = self.accumulator.take_dirty_snapshot() else {
    return None;
@@ -249,30 +248,26 @@ impl Default for UnmfZTrackingAccumulator {
 
 impl UnmfZTrackingAccumulator {
  fn apply_frame(&mut self, frame: &UNMotionFrame) -> bool {
-  let mut updated = false;
-  if let Some(head) = head_rotation_deg(frame) {
+  let parts = UnmfZFrameParts::from_frame(frame);
+  if !parts.has_tracking_data() {
+   return false;
+  }
+
+  if let Some(head) = parts.head {
    self.head = Some(head);
-   updated = true;
   }
-
-  let (left_eye, right_eye) = eye_rotation_deg(frame);
-  if let Some(left_eye) = left_eye {
+  if let Some(left_eye) = parts.left_eye {
    self.left_eye = Some(left_eye);
-   updated = true;
   }
-  if let Some(right_eye) = right_eye {
+  if let Some(right_eye) = parts.right_eye {
    self.right_eye = Some(right_eye);
-   updated = true;
   }
 
-  if updated {
-   self.timestamp_ms = self.timestamp_ms.max(frame_timestamp_ms(frame));
-   self.confidence = frame_confidence(frame);
-   self.active = frame_active(frame);
-   self.dirty = true;
-  }
-
-  updated
+  self.timestamp_ms = self.timestamp_ms.max(parts.timestamp_ms);
+  self.confidence = parts.confidence;
+  self.active = parts.active;
+  self.dirty = true;
+  true
  }
 
  fn take_dirty_snapshot(&mut self) -> Option<TrackingFrame> {
@@ -307,12 +302,36 @@ impl UnmfZTrackingAccumulator {
  }
 }
 
+#[derive(Debug, Clone, Copy)]
+struct UnmfZFrameParts {
+ timestamp_ms: u64,
+ head: Option<RotationDeg>,
+ left_eye: Option<RotationDeg>,
+ right_eye: Option<RotationDeg>,
+ confidence: f32,
+ active: bool,
+}
+
+impl UnmfZFrameParts {
+ fn from_frame(frame: &UNMotionFrame) -> Self {
+  let (left_eye, right_eye) = eye_rotation_deg(frame);
+  Self {
+   timestamp_ms: frame_timestamp_ms(frame),
+   head: head_rotation_deg(frame),
+   left_eye,
+   right_eye,
+   confidence: frame_confidence(frame),
+   active: frame_active(frame),
+  }
+ }
+
+ fn has_tracking_data(&self) -> bool {
+  self.head.is_some() || self.left_eye.is_some() || self.right_eye.is_some()
+ }
+}
+
 fn frame_has_usable_signal(frame: &UNMotionFrame) -> bool {
- frame.signals.iter().any(|signal| {
-  matches!(signal.state, SampleState::Valid | SampleState::Inferred | SampleState::Held)
-   && signal.confidence > 0.0
-   && matches!(signal.value, MotionSignalValue::Scalar(_))
- })
+ frame.signals.iter().any(signal_is_usable_scalar)
 }
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -380,9 +399,9 @@ fn transform_rotation_deg(transform: &TransformSample) -> Option<RotationDeg> {
 }
 
 fn head_rotation_from_signals(frame: &UNMotionFrame) -> Option<RotationDeg> {
- let yaw = scalar_signal(frame, "head.yaw").unwrap_or(0.0);
- let pitch = scalar_signal(frame, "head.pitch").unwrap_or(0.0);
- let roll = scalar_signal(frame, "head.roll").unwrap_or(0.0);
+ let yaw = scalar_signal(frame, SIGNAL_HEAD_YAW).unwrap_or(0.0);
+ let pitch = scalar_signal(frame, SIGNAL_HEAD_PITCH).unwrap_or(0.0);
+ let roll = scalar_signal(frame, SIGNAL_HEAD_ROLL).unwrap_or(0.0);
  if yaw == 0.0 && pitch == 0.0 && roll == 0.0 {
   return None;
  }
@@ -395,14 +414,14 @@ fn head_rotation_from_signals(frame: &UNMotionFrame) -> Option<RotationDeg> {
 }
 
 fn eye_rotation_from_signals(frame: &UNMotionFrame) -> (Option<RotationDeg>, Option<RotationDeg>) {
- let left = eye_side_rotation_from_signals(frame, "left");
- let right = eye_side_rotation_from_signals(frame, "right");
+ let left = eye_side_rotation_from_signals(frame, SIGNAL_EYE_LEFT_YAW, SIGNAL_EYE_LEFT_PITCH);
+ let right = eye_side_rotation_from_signals(frame, SIGNAL_EYE_RIGHT_YAW, SIGNAL_EYE_RIGHT_PITCH);
  if left.is_some() || right.is_some() {
   return (left, right);
  }
 
- let yaw = scalar_signal(frame, "eye.yaw");
- let pitch = scalar_signal(frame, "eye.pitch");
+ let yaw = scalar_signal(frame, SIGNAL_EYE_YAW);
+ let pitch = scalar_signal(frame, SIGNAL_EYE_PITCH);
  let combined = match (yaw, pitch) {
   (Some(yaw), Some(pitch)) => Some(RotationDeg {
    yaw_deg: yaw.clamp(-1.0, 1.0) * SIGNAL_EYE_MAX_ANGLE_DEG,
@@ -414,9 +433,9 @@ fn eye_rotation_from_signals(frame: &UNMotionFrame) -> (Option<RotationDeg>, Opt
  (combined, combined)
 }
 
-fn eye_side_rotation_from_signals(frame: &UNMotionFrame, side: &str) -> Option<RotationDeg> {
- let yaw = scalar_signal(frame, &format!("eye.{side}.yaw"))?;
- let pitch = scalar_signal(frame, &format!("eye.{side}.pitch"))?;
+fn eye_side_rotation_from_signals(frame: &UNMotionFrame, yaw_name: &str, pitch_name: &str) -> Option<RotationDeg> {
+ let yaw = scalar_signal(frame, yaw_name)?;
+ let pitch = scalar_signal(frame, pitch_name)?;
  Some(RotationDeg {
   yaw_deg: yaw.clamp(-1.0, 1.0) * SIGNAL_EYE_MAX_ANGLE_DEG,
   pitch_deg: pitch.clamp(-1.0, 1.0) * SIGNAL_EYE_MAX_ANGLE_DEG,
@@ -426,15 +445,21 @@ fn eye_side_rotation_from_signals(frame: &UNMotionFrame, side: &str) -> Option<R
 
 fn scalar_signal(frame: &UNMotionFrame, name: &str) -> Option<f32> {
  frame.signals.iter().find_map(|signal| {
-  if signal.name == name && matches!(signal.state, SampleState::Valid | SampleState::Inferred | SampleState::Held) {
+  if signal.name == name && signal_is_usable_scalar(signal) {
    match signal.value {
-    MotionSignalValue::Scalar(value) if signal.confidence > 0.0 => Some(value),
+    MotionSignalValue::Scalar(value) => Some(value),
     _ => None,
    }
   } else {
    None
   }
  })
+}
+
+fn signal_is_usable_scalar(signal: &un_motion_frame::MotionSignal) -> bool {
+ matches!(signal.state, SampleState::Valid | SampleState::Inferred | SampleState::Held)
+  && signal.confidence > 0.0
+  && matches!(signal.value, MotionSignalValue::Scalar(_))
 }
 
 fn gaze_rotation_deg(gaze: &GazeSample) -> Option<RotationDeg> {
