@@ -321,6 +321,7 @@ body {
 .control-column {
  min-height: 0;
  overflow: auto;
+ overflow-anchor: none;
  display: grid;
  align-content: start;
  gap: 10px;
@@ -792,6 +793,20 @@ body {
  display: grid;
  grid-template-columns: repeat(2, minmax(0, 1fr));
  gap: 8px;
+}
+
+.runtime-source-settings {
+ display: grid;
+ gap: 8px;
+ align-content: start;
+}
+
+.runtime-source-settings--stable {
+ min-height: 340px;
+}
+
+.clutch-settings {
+ padding-top: 2px;
 }
 
 .control {
