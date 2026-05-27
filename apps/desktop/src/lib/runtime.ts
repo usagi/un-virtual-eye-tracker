@@ -69,6 +69,7 @@ export type RuntimeSnapshot = {
   active: boolean;
   lastError: string | null;
   updatedAtMs: number;
+  configUpgradePending: boolean;
 };
 
 const invokeRuntime = <T>(command: string, args?: Record<string, unknown>) =>
@@ -145,6 +146,9 @@ export const setOutputAxisInversion = (
     invertYaw,
     invertPitch,
   });
+
+export const resolveV2PitchMigration = (invertExistingPitch: boolean) =>
+  invokeRuntime<void>("resolve_v2_pitch_migration", { invertExistingPitch });
 
 export const setOutputEasing = (enabled: boolean, alpha: number) =>
   invokeRuntime<void>("set_output_easing", {

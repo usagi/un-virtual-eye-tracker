@@ -4,6 +4,7 @@
     getRuntimeSnapshot,
     listRunningProcesses,
     requestRecalibration,
+    resolveV2PitchMigration,
     setInputSource,
     setUnmfZKey,
     setUnmfZTopicMode,
@@ -127,6 +128,7 @@
     active: false,
     lastError: null,
     updatedAtMs: 0,
+    configUpgradePending: false,
   };
 
   type UiLogLevel = "info" | "warn" | "error";
@@ -183,6 +185,7 @@
   let snapshot: RuntimeSnapshot = EMPTY_SNAPSHOT;
   let logs: UiLogEntry[] = [];
   let busy = true;
+  let migrationBusy = false;
   let actionError = "";
   let nextLogId = 1;
   let copyFeedback = "";
@@ -932,6 +935,31 @@
       const message = String(error);
       actionError = message;
       pushLog("error", "ui", `Set output axis inversion failed: ${message}`);
+    }
+  }
+
+  async function resolvePitchMigration(invertExistingPitch: boolean) {
+    migrationBusy = true;
+    try {
+      actionError = "";
+      await resolveV2PitchMigration(invertExistingPitch);
+      if (invertExistingPitch) {
+        invertPitchDraft = !invertPitchDraft;
+      }
+      pushLog(
+        "info",
+        "ui",
+        invertExistingPitch
+          ? "v2 migration applied: Pitch inversion setting flipped"
+          : "v2 migration applied: Pitch inversion setting kept",
+      );
+      await refreshSnapshot();
+    } catch (error) {
+      const message = String(error);
+      actionError = message;
+      pushLog("error", "ui", `v2 migration failed: ${message}`);
+    } finally {
+      migrationBusy = false;
     }
   }
 
@@ -2809,3 +2837,38 @@
     </aside>
   </section>
 </main>
+
+{#if snapshot.configUpgradePending}
+  <div class="modal-backdrop" role="presentation">
+    <div
+      class="migration-dialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="migration-title"
+    >
+      <p class="dialog-kicker">Version 2.0.0</p>
+      <h2 id="migration-title">v1からv2へのアップデートを検知しました</h2>
+      <p>
+        Pitchの+/-が反転する可能性があります。既存のPitch反転設定を引き継ぐ方法を選んでください。
+      </p>
+      <div class="dialog-actions">
+        <button
+          type="button"
+          class="action"
+          disabled={migrationBusy}
+          on:click={() => resolvePitchMigration(true)}
+        >
+          既存のPitch設定を反転する
+        </button>
+        <button
+          type="button"
+          class="action ghost"
+          disabled={migrationBusy}
+          on:click={() => resolvePitchMigration(false)}
+        >
+          とりあえず今の設定のまま使う
+        </button>
+      </div>
+    </div>
+  </div>
+{/if}

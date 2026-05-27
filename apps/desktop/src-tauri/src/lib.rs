@@ -13,7 +13,7 @@ use serde::Serialize;
 use tauri::State;
 use unvet_config::{
  AppConfig, ClutchHotkeyMode, InputConfig, InputSource, MappingBlendPreset, MappingConfig, MappingCurvePreset, OutputBackendKind,
- OutputSendFilterConfig, OutputSendFilterMode, UnmfZTopicMode, VmcOscPassthroughConfig, VmcOscPassthroughMode,
+ OutputSendFilterConfig, OutputSendFilterMode, UnmfZTopicMode, VmcOscPassthroughConfig, VmcOscPassthroughMode, CURRENT_CONFIG_VERSION,
 };
 use unvet_core::{
  calibration::NeutralPoseCalibration,
@@ -278,10 +278,11 @@ struct RuntimeSnapshot {
  active: bool,
  last_error: Option<String>,
  updated_at_ms: u64,
+ config_upgrade_pending: bool,
 }
 
 impl RuntimeSnapshot {
- fn from_config(config: &AppConfig) -> Self {
+ fn from_config(config: &AppConfig, config_upgrade_pending: bool) -> Self {
   let restore = config.runtime.persist_session_settings;
   Self {
    input_connected: false,
@@ -516,6 +517,7 @@ impl RuntimeSnapshot {
    active: false,
    last_error: None,
    updated_at_ms: now_millis(),
+   config_upgrade_pending,
   }
  }
 }
@@ -571,8 +573,8 @@ struct RuntimeState {
 }
 
 impl RuntimeState {
- fn new(config: &AppConfig, config_path: PathBuf) -> Self {
-  let snapshot = RuntimeSnapshot::from_config(config);
+ fn new(config: &AppConfig, config_path: PathBuf, config_upgrade_pending: bool) -> Self {
+  let snapshot = RuntimeSnapshot::from_config(config, config_upgrade_pending);
   Self {
    shared: Arc::new(Mutex::new(RuntimeShared {
     config_path,
@@ -863,6 +865,50 @@ fn set_output_axis_inversion(invert_yaw: bool, invert_pitch: bool, state: State<
 }
 
 #[tauri::command]
+fn resolve_v2_pitch_migration(invert_existing_pitch: bool, state: State<RuntimeState>) {
+ let (config_path, next_invert_pitch, was_pending) = {
+  let mut guard = state.shared.lock().expect("runtime state lock");
+  let was_pending = guard.snapshot.config_upgrade_pending;
+  let next_invert_pitch = if invert_existing_pitch {
+   !guard.snapshot.invert_output_pitch
+  } else {
+   guard.snapshot.invert_output_pitch
+  };
+
+  if was_pending {
+   guard.desired_invert_output_pitch = next_invert_pitch;
+   guard.snapshot.invert_output_pitch = next_invert_pitch;
+   guard.snapshot.config_upgrade_pending = false;
+   guard.snapshot.updated_at_ms = now_millis();
+  }
+
+  (guard.config_path.clone(), next_invert_pitch, was_pending)
+ };
+
+ if !was_pending {
+  return;
+ }
+
+ let result = AppConfig::load_or_default(&config_path)
+  .map(|mut config| {
+   config.config_version = CURRENT_CONFIG_VERSION;
+   if invert_existing_pitch {
+    config.mapping.invert_output_pitch = next_invert_pitch;
+   }
+   config.save_to_path(&config_path)
+  })
+  .and_then(|result| result)
+  .map_err(|error| format!("failed to save v2 migration decision: {error}"));
+
+ if let Err(error) = result {
+  let mut guard = state.shared.lock().expect("runtime state lock");
+  guard.snapshot.config_upgrade_pending = true;
+  guard.snapshot.last_error = Some(error);
+  guard.snapshot.updated_at_ms = now_millis();
+ }
+}
+
+#[tauri::command]
 fn set_output_easing(enabled: bool, alpha: f32, state: State<RuntimeState>) {
  let clamped_alpha = alpha.clamp(OUTPUT_EASING_ALPHA_MIN, OUTPUT_EASING_ALPHA_MAX);
 
@@ -1018,8 +1064,8 @@ fn request_recalibration(state: State<RuntimeState>) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
- let (config, config_path) = load_config_or_default();
- let runtime_state = RuntimeState::new(&config, config_path);
+ let (config, config_path, config_upgrade_pending) = load_config_or_default();
+ let runtime_state = RuntimeState::new(&config, config_path, config_upgrade_pending);
 
  #[cfg(target_os = "windows")]
  let _trackir_dummy_process = {
@@ -1052,6 +1098,7 @@ pub fn run() {
    set_ets2_relative_accumulation_reset,
    set_ets2_relative_auto_return_angular_velocity,
    set_output_axis_inversion,
+   resolve_v2_pitch_migration,
    set_output_easing,
    set_paused,
    set_input_source,
@@ -1184,23 +1231,25 @@ fn start_trackir_dummy_process() -> Result<TrackIrDummyProcess, String> {
  Ok(TrackIrDummyProcess(child))
 }
 
-fn load_config_or_default() -> (AppConfig, PathBuf) {
+fn load_config_or_default() -> (AppConfig, PathBuf, bool) {
  let local_path = PathBuf::from("config/unvet.toml");
  let workspace_path = PathBuf::from("../../config/unvet.toml");
 
  if local_path.exists() {
   if let Ok(config) = AppConfig::load_or_default(&local_path) {
-   return (config, local_path);
+   let upgrade_pending = config.config_version < CURRENT_CONFIG_VERSION;
+   return (config, local_path, upgrade_pending);
   }
  }
 
  if workspace_path.exists() {
   if let Ok(config) = AppConfig::load_or_default(&workspace_path) {
-   return (config, workspace_path);
+   let upgrade_pending = config.config_version < CURRENT_CONFIG_VERSION;
+   return (config, workspace_path, upgrade_pending);
   }
  }
 
- (AppConfig::default(), local_path)
+ (AppConfig::default(), local_path, false)
 }
 
 fn spawn_runtime_loop(shared: Arc<Mutex<RuntimeShared>>, config: AppConfig) {

@@ -974,6 +974,58 @@ textarea {
  font-size: 12px;
 }
 
+.modal-backdrop {
+ position: fixed;
+ inset: 0;
+ z-index: 20;
+ display: grid;
+ place-items: center;
+ padding: 24px;
+ background: rgba(2, 9, 16, 0.62);
+ backdrop-filter: blur(4px);
+}
+
+.migration-dialog {
+ width: min(520px, 100%);
+ border: 1px solid rgba(74, 224, 215, 0.42);
+ border-radius: 12px;
+ background:
+  linear-gradient(180deg, rgba(12, 36, 57, 0.98), rgba(7, 22, 36, 0.98));
+ box-shadow: var(--shadow);
+ padding: 18px;
+ display: grid;
+ gap: 12px;
+}
+
+.migration-dialog h2,
+.migration-dialog p {
+ margin: 0;
+}
+
+.migration-dialog h2 {
+ font-size: 22px;
+}
+
+.migration-dialog p {
+ color: var(--ink-soft);
+ line-height: 1.6;
+}
+
+.dialog-kicker {
+ color: var(--accent-strong) !important;
+ font-size: 12px;
+ font-weight: 800;
+ letter-spacing: 0.08em;
+ text-transform: uppercase;
+}
+
+.dialog-actions {
+ display: flex;
+ flex-wrap: wrap;
+ gap: 10px;
+ justify-content: flex-end;
+}
+
 .console-column {
  min-height: 0;
  overflow: hidden;

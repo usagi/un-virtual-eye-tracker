@@ -3,6 +3,12 @@ use std::{fs, path::Path};
 use serde::{Deserialize, Serialize};
 use unvet_core::{AppError, AppResult, calibration::CalibrationOffsets};
 
+pub const CURRENT_CONFIG_VERSION: u16 = 2;
+
+fn missing_config_version() -> u16 {
+ 0
+}
+
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum InputSource {
@@ -454,9 +460,11 @@ impl Default for InputFilterConfig {
  }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct AppConfig {
+ #[serde(default = "missing_config_version")]
+ pub config_version: u16,
  pub input: InputConfig,
  pub input_filter: InputFilterConfig,
  pub vmc_osc_passthrough: VmcOscPassthroughConfig,
@@ -465,6 +473,22 @@ pub struct AppConfig {
  pub mapping_profiles: MappingProfilesConfig,
  pub runtime: RuntimeConfig,
  pub calibration: CalibrationConfig,
+}
+
+impl Default for AppConfig {
+ fn default() -> Self {
+  Self {
+   config_version: CURRENT_CONFIG_VERSION,
+   input: InputConfig::default(),
+   input_filter: InputFilterConfig::default(),
+   vmc_osc_passthrough: VmcOscPassthroughConfig::default(),
+   output: OutputConfig::default(),
+   mapping: MappingConfig::default(),
+   mapping_profiles: MappingProfilesConfig::default(),
+   runtime: RuntimeConfig::default(),
+   calibration: CalibrationConfig::default(),
+  }
+ }
 }
 
 impl AppConfig {
@@ -488,7 +512,9 @@ impl AppConfig {
    }
   }
 
-  let content = toml::to_string_pretty(self).map_err(|err| AppError::Config(format!("failed to serialize config: {err}")))?;
+  let mut config = self.clone();
+  config.config_version = CURRENT_CONFIG_VERSION;
+  let content = toml::to_string_pretty(&config).map_err(|err| AppError::Config(format!("failed to serialize config: {err}")))?;
   fs::write(path, content)?;
   Ok(())
  }
@@ -512,6 +538,12 @@ mod tests {
   let parsed = AppConfig::from_toml(&source).expect("parse serialized config");
 
   assert_eq!(parsed, AppConfig::default());
+ }
+
+ #[test]
+ fn missing_config_version_marks_legacy_config() {
+  let config = AppConfig::from_toml("[runtime]\npersist_session_settings = true\n").expect("parse legacy config");
+  assert_eq!(config.config_version, 0);
  }
 
  #[test]
