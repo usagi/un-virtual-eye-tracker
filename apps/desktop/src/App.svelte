@@ -151,9 +151,9 @@
 
   const APP_SECTIONS: Array<{ id: AppSection; label: string; summary: string }> =
     [
-      { id: "runtime", label: "Runtime", summary: "Input / Output" },
       { id: "pose", label: "Live Pose", summary: "Yaw / Pitch" },
       { id: "axis", label: "Axis Tuning", summary: "Ranges" },
+      { id: "runtime", label: "Runtime", summary: "Input / Output" },
       { id: "filter", label: "Send Filter", summary: "Process gate" },
       { id: "logs", label: "Logs", summary: "Runtime events" },
     ];
@@ -201,7 +201,7 @@
   let unmfZKeyDraft = "un-motion/frame";
   let unmfZKeyDirty = false;
   let unmfZTopicModeDraft: UnmfZTopicMode = "frame";
-  let activeSection: AppSection = "runtime";
+  let activeSection: AppSection = "pose";
 
   let vmcOscPassthroughEnabledDraft = false;
   let vmcOscPassthroughModeDraft: VmcOscPassthroughMode = "raw_udp_forward";
@@ -266,11 +266,15 @@
     const end = clamped > 0 ? 50 + clamped * 50 : 50;
     return `left: ${start}%; width: ${Math.abs(end - start)}%;`;
   };
-  const diagramX = (yaw: number, radius = 92) => 160 + clampNorm(yaw) * radius;
-  const diagramY = (pitch: number, radius = 64) =>
-    108 - clampNorm(pitch) * radius;
+  const DIAGRAM_CENTER_X = 160;
+  const DIAGRAM_CENTER_Y = 112;
+  const DIAGRAM_AXIS_RADIUS = 72;
+  const diagramX = (yaw: number, radius = DIAGRAM_AXIS_RADIUS) =>
+    DIAGRAM_CENTER_X + clampNorm(yaw) * radius;
+  const diagramY = (pitch: number, radius = DIAGRAM_AXIS_RADIUS) =>
+    DIAGRAM_CENTER_Y - clampNorm(pitch) * radius;
   const diagramRayPath = (yaw: number, pitch: number) =>
-    `M 160 112 C ${160 + clampNorm(yaw) * 34} ${104 - clampNorm(pitch) * 20}, ${160 + clampNorm(yaw) * 64} ${diagramY(pitch, 48)}, ${diagramX(yaw)} ${diagramY(pitch)}`;
+    `M ${DIAGRAM_CENTER_X} ${DIAGRAM_CENTER_Y} C ${DIAGRAM_CENTER_X + clampNorm(yaw) * 28} ${DIAGRAM_CENTER_Y - clampNorm(pitch) * 28}, ${DIAGRAM_CENTER_X + clampNorm(yaw) * 52} ${DIAGRAM_CENTER_Y - clampNorm(pitch) * 52}, ${diagramX(yaw)} ${diagramY(pitch)}`;
   const inputEndpointLabel = () => {
     if (snapshot.inputSource === "unmf_z") {
       return `${snapshot.unmfZKey}/v1${snapshot.unmfZTopicMode === "frame" ? "" : "/**"}`;
