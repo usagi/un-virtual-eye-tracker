@@ -19,6 +19,24 @@
  color-scheme: dark;
 }
 
+:root[data-theme="light"] {
+ --ink: #142234;
+ --ink-soft: #5f7185;
+ --surface: #edf4f8;
+ --panel: #f7fbfd;
+ --panel-elevated: #ffffff;
+ --panel-subtle: #e7f1f6;
+ --line: #bfd4e1;
+ --line-strong: #85afc4;
+ --accent: #0c8f8a;
+ --accent-strong: #129d96;
+ --warn: #946119;
+ --danger: #bd4e55;
+ --ok: #157d60;
+ --shadow: rgba(41, 78, 99, 0.2) 0 22px 36px -18px;
+ color-scheme: light;
+}
+
 * {
  box-sizing: border-box;
 }
@@ -57,6 +75,34 @@ body {
  display: grid;
  grid-template-rows: auto minmax(0, 1fr);
  overflow: hidden;
+}
+
+:root[data-theme="light"] body {
+ background:
+  radial-gradient(circle at 12% 5%, rgba(18, 157, 150, 0.18), transparent 36%),
+  radial-gradient(circle at 88% 0%, rgba(80, 142, 214, 0.16), transparent 30%),
+  linear-gradient(150deg, #f4fbfd 0%, #eef6fa 72%, #e9f1f7 100%);
+}
+
+:root[data-theme="light"] .topbar,
+:root[data-theme="light"] .side-rail,
+:root[data-theme="light"] .console-column,
+:root[data-theme="light"] .log-panel {
+ --ink: #d7e5f2;
+ --ink-soft: #93a8bc;
+ --panel-elevated: #0b1f33;
+ --panel-subtle: #0e263d;
+ --line: #173955;
+ --line-strong: #245175;
+ --warn: #e5aa66;
+ --danger: #e58181;
+ --ok: #76e0b5;
+}
+
+:root[data-theme="light"] .topbar,
+:root[data-theme="light"] .side-rail,
+:root[data-theme="light"] .console-column {
+ color: var(--ink);
 }
 
 .topbar {
@@ -527,6 +573,75 @@ body {
  order: 4;
 }
 
+.settings-panel {
+ order: 5;
+}
+
+.settings-grid {
+ display: grid;
+ grid-template-columns: repeat(2, minmax(0, 1fr));
+ gap: 10px;
+}
+
+.settings-card {
+ min-width: 0;
+ border: 1px solid var(--line);
+ border-radius: 10px;
+ background: rgba(8, 25, 41, 0.72);
+ padding: 12px;
+ display: grid;
+ gap: 10px;
+}
+
+:root[data-theme="light"] .settings-card {
+ background: rgba(255, 255, 255, 0.82);
+}
+
+.settings-card h3 {
+ margin: 0;
+ font-size: 16px;
+}
+
+.setting-row {
+ display: grid;
+ gap: 6px;
+ color: var(--ink-soft);
+ font-size: 12px;
+}
+
+.segmented-control {
+ display: inline-flex;
+ width: fit-content;
+ border: 1px solid var(--line);
+ border-radius: 9px;
+ overflow: hidden;
+ background: rgba(5, 18, 30, 0.72);
+}
+
+:root[data-theme="light"] .segmented-control {
+ background: rgba(232, 242, 247, 0.92);
+}
+
+.segmented-control button {
+ border: 0;
+ border-right: 1px solid var(--line);
+ padding: 7px 11px;
+ background: transparent;
+ color: var(--ink-soft);
+ font: inherit;
+ font-size: 12px;
+ cursor: pointer;
+}
+
+.segmented-control button:last-child {
+ border-right: 0;
+}
+
+.segmented-control button.active {
+ background: rgba(22, 196, 187, 0.22);
+ color: var(--ink);
+}
+
 .hint {
  margin: 0;
  color: var(--ink-soft);
@@ -561,6 +676,14 @@ textarea {
  color: var(--ink);
  padding: 8px 10px;
  font-size: 14px;
+}
+
+:root[data-theme="light"] select,
+:root[data-theme="light"] input[type="text"],
+:root[data-theme="light"] input[type="number"],
+:root[data-theme="light"] textarea {
+ background: rgba(255, 255, 255, 0.96);
+ color: var(--ink);
 }
 
 select:focus,
@@ -607,6 +730,17 @@ textarea {
  transition:
   border-color 0.14s ease,
   transform 0.14s ease;
+}
+
+:root[data-theme="light"] .action {
+ color: #063f45;
+ background: linear-gradient(135deg, rgba(18, 157, 150, 0.18), rgba(80, 142, 214, 0.12));
+}
+
+:root[data-theme="light"] .topbar .action,
+:root[data-theme="light"] .console-column .action {
+ color: #a9f2ec;
+ background: linear-gradient(135deg, rgba(22, 196, 187, 0.25), rgba(11, 118, 145, 0.2));
 }
 
 .action:hover {
@@ -690,6 +824,11 @@ textarea {
  align-content: start;
 }
 
+:root[data-theme="light"] .axis-advanced-card,
+:root[data-theme="light"] .pose-readout {
+ background: rgba(255, 255, 255, 0.82);
+}
+
 .axis-advanced-card h3 {
  margin: 0;
  font-size: 14px;
@@ -723,6 +862,10 @@ textarea {
 .axis-card.axis-inactive {
  opacity: 0.55;
  transition: opacity 0.18s;
+}
+
+:root[data-theme="light"] .axis-card.axis-inactive {
+ opacity: 0.82;
 }
 
 .axis-head {
@@ -1222,7 +1365,8 @@ textarea {
  .status-grid,
  .field-grid,
  .pose-diagram-grid,
- .axis-advanced-grid {
+ .axis-advanced-grid,
+ .settings-grid {
   grid-template-columns: 1fr;
  }
 

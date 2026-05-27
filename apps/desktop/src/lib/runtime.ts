@@ -15,6 +15,12 @@ export type OutputSendFilterMode = "unrestricted" | "foreground_process";
 export type VmcOscPassthroughMode = "raw_udp_forward";
 export type UnmfZTopicMode = "frame" | "by_primary_source" | "by_stream_id";
 export type ClutchHotkeyMode = "toggle" | "press_on_release_off";
+export type ThemeMode = "system" | "light" | "dark";
+
+export type AppSettings = {
+  themeMode: ThemeMode;
+  locale: string;
+};
 
 export type RuntimeSnapshot = {
   inputConnected: boolean;
@@ -77,6 +83,18 @@ const invokeRuntime = <T>(command: string, args?: Record<string, unknown>) =>
 
 export const getRuntimeSnapshot = () =>
   invokeRuntime<RuntimeSnapshot>("get_runtime_snapshot");
+
+export const getAppSettings = () =>
+  invokeRuntime<AppSettings>("get_app_settings");
+
+export const syncAppSettings = (settings: AppSettings) =>
+  invokeRuntime<AppSettings>("sync_app_settings", { settings });
+
+export const getAvailableLocales = () =>
+  invokeRuntime<string[]>("i18n_available_locales");
+
+export const resolveDefaultLocale = () =>
+  invokeRuntime<string>("i18n_resolve_default_locale");
 
 export const setOutputEnabled = (enabled: boolean) =>
   invokeRuntime<void>("set_output_enabled", { enabled });

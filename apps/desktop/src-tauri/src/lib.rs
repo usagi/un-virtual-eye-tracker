@@ -9,7 +9,7 @@ use std::{
 #[cfg(target_os = "windows")]
 use std::process::{Child, Command, Stdio};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tauri::State;
 use unvet_config::{
  AppConfig, ClutchHotkeyMode, InputConfig, InputSource, MappingBlendPreset, MappingConfig, MappingCurvePreset, OutputBackendKind,
@@ -283,6 +283,13 @@ struct RuntimeSnapshot {
  last_error: Option<String>,
  updated_at_ms: u64,
  config_upgrade_pending: bool,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct AppSettings {
+ theme_mode: String,
+ locale: String,
 }
 
 impl RuntimeSnapshot {
@@ -1066,6 +1073,57 @@ fn request_recalibration(state: State<RuntimeState>) {
  guard.request_recalibration = true;
 }
 
+#[tauri::command]
+fn get_app_settings(state: State<RuntimeState>) -> Result<AppSettings, String> {
+ let config_path = {
+  let guard = state.shared.lock().expect("runtime state lock");
+  guard.config_path.clone()
+ };
+ let config = AppConfig::load_or_default(&config_path).map_err(|error| format!("failed to load app settings: {error}"))?;
+ Ok(AppSettings {
+  theme_mode: normalize_theme_mode(&config.runtime.theme_mode),
+  locale: normalize_locale(&config.runtime.locale),
+ })
+}
+
+#[tauri::command]
+fn sync_app_settings(settings: AppSettings, state: State<RuntimeState>) -> Result<AppSettings, String> {
+ let config_path = {
+  let guard = state.shared.lock().expect("runtime state lock");
+  guard.config_path.clone()
+ };
+ let mut config = AppConfig::load_or_default(&config_path).map_err(|error| format!("failed to load app settings: {error}"))?;
+ config.runtime.theme_mode = normalize_theme_mode(&settings.theme_mode);
+ config.runtime.locale = normalize_locale(&settings.locale);
+ if config.runtime.locale.is_empty() {
+  i18n::apply_locale(&i18n::resolve_default_locale(&i18n::UN_I18N_STORE));
+ } else {
+  i18n::apply_locale(&config.runtime.locale);
+ }
+ config
+  .save_to_path(&config_path)
+  .map_err(|error| format!("failed to save app settings: {error}"))?;
+ Ok(AppSettings {
+  theme_mode: config.runtime.theme_mode,
+  locale: config.runtime.locale,
+ })
+}
+
+fn normalize_theme_mode(raw: &str) -> String {
+ match raw {
+  "light" | "dark" | "system" => raw.to_owned(),
+  _ => "system".to_owned(),
+ }
+}
+
+fn normalize_locale(raw: &str) -> String {
+ if raw.is_empty() || i18n::UN_I18N_STORE.has_locale(raw) {
+  raw.to_owned()
+ } else {
+  String::new()
+ }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
  let (config, config_path, config_upgrade_pending) = load_config_or_default();
@@ -1118,6 +1176,8 @@ pub fn run() {
    list_running_processes,
    request_recalibration,
    set_spike_rejection_enabled,
+   get_app_settings,
+   sync_app_settings,
    i18n::i18n_get_svelte_bundle,
    i18n::i18n_available_locales,
    i18n::i18n_resolve_default_locale,

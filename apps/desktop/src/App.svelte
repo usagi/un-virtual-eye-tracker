@@ -1,7 +1,10 @@
 ﻿<script lang="ts">
   import { onMount } from "svelte";
   import { _ } from "svelte-i18n";
+  import { setUiLocale } from "@usagi.network/un-i18n-svelte";
   import {
+    getAppSettings,
+    getAvailableLocales,
     getRuntimeSnapshot,
     listRunningProcesses,
     requestRecalibration,
@@ -27,6 +30,8 @@
     setPersistSessionSettings,
     setOutputSendFilter,
     setSpikeRejectionEnabled,
+    syncAppSettings,
+    type AppSettings,
     type InputSource,
     type UnmfZTopicMode,
     type OutputBackendKind,
@@ -34,6 +39,8 @@
     type VmcOscPassthroughMode,
     type ClutchHotkeyMode,
     type RuntimeSnapshot,
+    type ThemeMode,
+    resolveDefaultLocale,
   } from "./lib/runtime";
 
   const INPUT_SOURCES: Array<{ value: InputSource; label: string }> = [
@@ -150,15 +157,36 @@
     meta: boolean;
     key: string | null;
   };
-  type AppSection = "runtime" | "pose" | "axis" | "filter";
+  type AppSection = "runtime" | "pose" | "axis" | "filter" | "settings";
 
-  const APP_SECTIONS: Array<{ id: AppSection; label: string; summary: string }> =
-    [
-      { id: "pose", label: "Live Pose", summary: "Yaw / Pitch" },
-      { id: "axis", label: "Axis Tuning", summary: "Ranges" },
-      { id: "runtime", label: "Runtime", summary: "Input / Output" },
-      { id: "filter", label: "Send Filter", summary: "Process gate" },
-    ];
+  const APP_SECTIONS: Array<{
+    id: AppSection;
+    labelKey: string;
+    summaryKey: string;
+  }> = [
+    { id: "pose", labelKey: "nav.pose", summaryKey: "nav.pose_summary" },
+    { id: "axis", labelKey: "nav.axis", summaryKey: "nav.axis_summary" },
+    {
+      id: "runtime",
+      labelKey: "nav.runtime",
+      summaryKey: "nav.runtime_summary",
+    },
+    {
+      id: "filter",
+      labelKey: "nav.filter",
+      summaryKey: "nav.filter_summary",
+    },
+    {
+      id: "settings",
+      labelKey: "nav.settings",
+      summaryKey: "nav.settings_summary",
+    },
+  ];
+
+  const DEFAULT_APP_SETTINGS: AppSettings = {
+    themeMode: "system",
+    locale: "",
+  };
 
   const MAX_LOG_ENTRIES = 400;
   const AXIS_OUTPUT_RANGE_MIN = 0.0;
@@ -184,6 +212,11 @@
   const ETS2_RELATIVE_ACCUMULATION_RESET_TIMEOUT_STEP = 0.05;
 
   let snapshot: RuntimeSnapshot = EMPTY_SNAPSHOT;
+  let appSettings: AppSettings = { ...DEFAULT_APP_SETTINGS };
+  let appSettingsReady = false;
+  let availableLocales = ["ja-JP", "en-US"];
+  let systemThemePreference: "light" | "dark" = detectSystemTheme();
+  let effectiveTheme: "light" | "dark" = "dark";
   let logs: UiLogEntry[] = [];
   let busy = true;
   let migrationBusy = false;
@@ -248,6 +281,13 @@
   const confidencePercent = () => Math.round(snapshot.confidence * 100);
   const liveSendEnabled = () =>
     snapshot.outputEnabled && snapshot.outputClutchEngaged;
+  $: effectiveTheme =
+    appSettings.themeMode === "system"
+      ? systemThemePreference
+      : appSettings.themeMode;
+  $: if (typeof document !== "undefined") {
+    document.documentElement.dataset.theme = effectiveTheme;
+  }
   const updatedAtLabel = () =>
     snapshot.updatedAtMs <= 0
       ? "-"
@@ -316,6 +356,73 @@
     snapshot.inputSource === "vmc_osc" || snapshot.inputSource === "unmf_z"
       ? "Pitch corrected"
       : "Pitch native";
+  function detectSystemTheme(): "light" | "dark" {
+    if (
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-color-scheme: dark)").matches
+    ) {
+      return "dark";
+    }
+    return "light";
+  }
+
+  function localeLabel(locale: string): string {
+    if (locale === "ja-JP") return "日本語 (ja-JP)";
+    if (locale === "en-US") return "English (en-US)";
+    return locale;
+  }
+
+  async function loadAppSettings() {
+    try {
+      const result = await getAppSettings();
+      appSettings = { ...DEFAULT_APP_SETTINGS, ...result };
+      const effectiveLocale =
+        appSettings.locale || (await resolveDefaultLocale().catch(() => "ja-JP"));
+      setUiLocale(effectiveLocale);
+    } catch (error) {
+      pushLog("warn", "ui", `Load app settings failed: ${String(error)}`);
+    } finally {
+      appSettingsReady = true;
+    }
+  }
+
+  async function loadAvailableLocales() {
+    availableLocales = await getAvailableLocales().catch(() => [
+      "ja-JP",
+      "en-US",
+    ]);
+  }
+
+  async function setAppSetting<K extends keyof AppSettings>(
+    key: K,
+    value: AppSettings[K],
+  ) {
+    const next = { ...appSettings, [key]: value };
+    appSettings = next;
+    if (!appSettingsReady) return;
+
+    try {
+      const synced = await syncAppSettings(next);
+      appSettings = { ...DEFAULT_APP_SETTINGS, ...synced };
+    } catch (error) {
+      pushLog("error", "ui", `Sync app settings failed: ${String(error)}`);
+    }
+  }
+
+  function setThemeMode(mode: ThemeMode) {
+    void setAppSetting("themeMode", mode);
+  }
+
+  function onLocaleChange(event: Event) {
+    const next = (event.currentTarget as HTMLSelectElement).value;
+    void setAppSetting("locale", next);
+    if (next === "") {
+      void resolveDefaultLocale().then((tag) => setUiLocale(tag));
+    } else {
+      setUiLocale(next);
+    }
+  }
   const jumpToSection = (section: AppSection) => {
     activeSection = section;
     const scrollRoot = document.querySelector<HTMLElement>(".control-column");
@@ -1386,6 +1493,8 @@
 
   onMount(() => {
     pushLog("info", "ui", "UNVET control deck started");
+    void loadAvailableLocales();
+    void loadAppSettings();
     void refreshSnapshot();
     void refreshRunningProcessList();
 
@@ -1444,6 +1553,14 @@
 
     window.addEventListener("keydown", onKeyDown, { capture: true });
     window.addEventListener("keyup", onKeyUp, { capture: true });
+    const colorSchemeQuery =
+      typeof window.matchMedia === "function"
+        ? window.matchMedia("(prefers-color-scheme: dark)")
+        : null;
+    const onSystemThemeChange = () => {
+      systemThemePreference = colorSchemeQuery?.matches ? "dark" : "light";
+    };
+    colorSchemeQuery?.addEventListener("change", onSystemThemeChange);
 
     poller = window.setInterval(() => {
       void refreshSnapshot();
@@ -1461,6 +1578,7 @@
       }
       window.removeEventListener("keydown", onKeyDown, true);
       window.removeEventListener("keyup", onKeyUp, true);
+      colorSchemeQuery?.removeEventListener("change", onSystemThemeChange);
       if (copyFeedbackTimer !== undefined) {
         window.clearTimeout(copyFeedbackTimer);
       }
@@ -1509,8 +1627,8 @@
           class:active={activeSection === section.id}
           on:click={() => jumpToSection(section.id)}
         >
-          <strong>{section.label}</strong>
-          <small>{section.summary}</small>
+          <strong>{$_(section.labelKey)}</strong>
+          <small>{$_(section.summaryKey)}</small>
         </button>
       {/each}
       <div class="rail-footer">
@@ -2786,6 +2904,57 @@
               >
             </div>
           </div>
+        </div>
+      </section>
+
+      <section id="section-settings" class="deck-section settings-panel">
+        <h2>{$_("settings.title")}</h2>
+        <div class="settings-grid">
+          <article class="settings-card">
+            <h3>{$_("settings.theme.title")}</h3>
+            <p class="hint">{$_("settings.theme.note")}</p>
+            <div class="segmented-control" aria-label={$_("settings.theme.title")}>
+              <button
+                type="button"
+                class:active={appSettings.themeMode === "system"}
+                on:click={() => setThemeMode("system")}
+              >
+                {$_("theme.system")}
+              </button>
+              <button
+                type="button"
+                class:active={appSettings.themeMode === "light"}
+                on:click={() => setThemeMode("light")}
+              >
+                {$_("theme.light")}
+              </button>
+              <button
+                type="button"
+                class:active={appSettings.themeMode === "dark"}
+                on:click={() => setThemeMode("dark")}
+              >
+                {$_("theme.dark")}
+              </button>
+            </div>
+          </article>
+
+          <article class="settings-card">
+            <h3>{$_("settings.language.title")}</h3>
+            <p class="hint">{$_("settings.language.note")}</p>
+            <label class="setting-row" for="ui-locale">
+              <span>{$_("language.label")}</span>
+              <select
+                id="ui-locale"
+                value={appSettings.locale}
+                on:change={onLocaleChange}
+              >
+                <option value="">{$_("language.system_option")}</option>
+                {#each availableLocales as tag (tag)}
+                  <option value={tag}>{localeLabel(tag)}</option>
+                {/each}
+              </select>
+            </label>
+          </article>
         </div>
       </section>
 

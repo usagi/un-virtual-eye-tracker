@@ -6,6 +6,38 @@ _version = 1
 [app]
 subtitle = "Virtual Eye Tracker"
 
+[theme]
+system = "System"
+light = "Light"
+dark = "Dark"
+
+[language]
+label = "Language"
+system_option = "System"
+
+[nav]
+pose = "Live Pose"
+pose_summary = "Yaw / Pitch"
+axis = "Axis Tuning"
+axis_summary = "Ranges"
+runtime = "Runtime"
+runtime_summary = "Input / Output"
+filter = "Send Filter"
+filter_summary = "Process gate"
+settings = "Settings"
+settings_summary = "Theme / Language"
+
+[settings]
+title = "Settings"
+
+[settings.theme]
+title = "Theme"
+note = "Switch the UI theme. System follows the OS setting."
+
+[settings.language]
+title = "Language"
+note = "Switch the UI display language. System resolves from the OS language."
+
 [migration]
 kicker = "Version 2.0.0"
 title = "v1 to v2 update detected"

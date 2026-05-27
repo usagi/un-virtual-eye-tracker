@@ -346,6 +346,8 @@ pub struct RuntimeConfig {
  pub hotkey_toggle: String,
  pub hotkey_recalibrate: String,
  pub clutch_hotkey_mode: ClutchHotkeyMode,
+ pub theme_mode: String,
+ pub locale: String,
 }
 
 impl Default for RuntimeConfig {
@@ -356,6 +358,8 @@ impl Default for RuntimeConfig {
    hotkey_toggle: "Ctrl+Shift+E".to_owned(),
    hotkey_recalibrate: "Ctrl+Shift+R".to_owned(),
    clutch_hotkey_mode: ClutchHotkeyMode::default(),
+   theme_mode: "system".to_owned(),
+   locale: String::new(),
   }
  }
 }
