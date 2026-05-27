@@ -121,6 +121,7 @@ label = "Language"
 system_option = "System"
 
 [nav]
+pose_axis = "Live Pose / Axis"
 pose = "Live Pose"
 pose_summary = "Yaw / Pitch"
 axis = "Axis Tuning"

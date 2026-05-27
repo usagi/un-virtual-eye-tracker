@@ -242,10 +242,6 @@ body {
  overflow: hidden;
 }
 
-.settings-workspace {
- grid-template-columns: 178px minmax(0, 1fr);
-}
-
 .side-rail {
  min-height: 0;
  padding: 12px;

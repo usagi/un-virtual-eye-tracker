@@ -7,7 +7,6 @@
     Filter,
     Gauge,
     Settings,
-    SlidersHorizontal,
   } from "@lucide/svelte";
   import AppSettingsView from "./lib/AppSettingsView.svelte";
   import ThemeModeSwitch from "./lib/ThemeModeSwitch.svelte";
@@ -171,8 +170,7 @@
     meta: boolean;
     key: string | null;
   };
-  type AppView = "control" | "settings";
-  type AppSection = "runtime" | "pose" | "axis" | "filter";
+  type AppSection = "pose" | "runtime" | "filter" | "settings";
 
   const APP_SECTIONS: Array<{
     id: AppSection;
@@ -182,15 +180,9 @@
   }> = [
     {
       id: "pose",
-      labelKey: "nav.pose",
+      labelKey: "nav.pose_axis",
       summaryKey: "nav.pose_summary",
       icon: Activity,
-    },
-    {
-      id: "axis",
-      labelKey: "nav.axis",
-      summaryKey: "nav.axis_summary",
-      icon: SlidersHorizontal,
     },
     {
       id: "runtime",
@@ -203,6 +195,12 @@
       labelKey: "nav.filter",
       summaryKey: "nav.filter_summary",
       icon: Filter,
+    },
+    {
+      id: "settings",
+      labelKey: "nav.settings",
+      summaryKey: "nav.settings_summary",
+      icon: Settings,
     },
   ];
   const APP_VERSION = "2.0.0";
@@ -261,7 +259,6 @@
   let unmfZKeyDraft = "un-motion/frame";
   let unmfZKeyDirty = false;
   let unmfZTopicModeDraft: UnmfZTopicMode = "frame";
-  let activeView: AppView = "control";
   let activeSection: AppSection = "pose";
 
   let vmcOscPassthroughEnabledDraft = false;
@@ -303,7 +300,11 @@
   let poller: number | undefined;
   let copyFeedbackTimer: number | undefined;
 
-  const confidencePercent = () => Math.round(snapshot.confidence * 100);
+  const confidencePercent = () => {
+    const confidence =
+      snapshot.active && snapshot.confidence <= 0 ? 1 : snapshot.confidence;
+    return Math.round(confidence * 100);
+  };
   const liveSendEnabled = () =>
     snapshot.outputEnabled && snapshot.outputClutchEngaged;
   $: effectiveTheme =
@@ -438,20 +439,10 @@
       setUiLocale(next);
     }
   }
-  const jumpToSection = (section: AppSection) => {
-    activeView = "control";
+  const showSection = (section: AppSection) => {
     activeSection = section;
     window.requestAnimationFrame(() => {
-      const scrollRoot = document.querySelector<HTMLElement>(".control-column");
-      const target = document.getElementById(`section-${section}`);
-      if (!scrollRoot || !target) {
-        return;
-      }
-
-      const rootTop = scrollRoot.getBoundingClientRect().top;
-      const targetTop = target.getBoundingClientRect().top;
-      const nextTop = scrollRoot.scrollTop + targetTop - rootTop - 10;
-      scrollRoot.scrollTo({ top: Math.max(0, nextTop), behavior: "smooth" });
+      document.querySelector<HTMLElement>(".control-column")?.scrollTo({ top: 0 });
     });
   };
 
@@ -1656,13 +1647,13 @@
     </div>
   </header>
 
-  <section class={`workspace ${activeView === "settings" ? "settings-workspace" : ""}`}>
+  <section class="workspace">
     <aside class="side-rail" aria-label="Primary navigation">
       {#each APP_SECTIONS as section}
         <button
           type="button"
-          class:active={activeView === "control" && activeSection === section.id}
-          on:click={() => jumpToSection(section.id)}
+          class:active={activeSection === section.id}
+          on:click={() => showSection(section.id)}
         >
           <span class="nav-icon"><svelte:component this={section.icon} size={17} /></span>
           <span class="nav-text">
@@ -1671,23 +1662,13 @@
           </span>
         </button>
       {/each}
-      <button
-        type="button"
-        class:active={activeView === "settings"}
-        on:click={() => (activeView = "settings")}
-      >
-        <span class="nav-icon"><Settings size={17} /></span>
-        <span class="nav-text">
-          <strong>{$_("nav.settings")}</strong>
-          <small>{$_("nav.settings_summary")}</small>
-        </span>
-      </button>
       <div class="rail-footer">
-        <span>{activeView === "settings" ? $_("settings.title") : routeLabel()}</span>
+        <span>{activeSection === "settings" ? $_("settings.title") : routeLabel()}</span>
       </div>
     </aside>
 
-    {#if activeView === "settings"}
+    <section class="control-column" aria-live="polite">
+    {#if activeSection === "settings"}
       <AppSettingsView
         {appSettings}
         {availableLocales}
@@ -1696,7 +1677,6 @@
         onSetLocale={setLocale}
       />
     {:else}
-    <section class="control-column" aria-live="polite">
       <section class="status-grid">
         <article class="status-card">
           <h2>{$_("cards.input_link")}</h2>
@@ -1739,6 +1719,7 @@
         </article>
       </section>
 
+      {#if activeSection === "pose"}
       <section id="section-pose" class="deck-section pose-diagram-panel">
         <div class="diagram-head">
           <div>
@@ -1863,7 +1844,9 @@
           </div>
         </div>
       </section>
+      {/if}
 
+      {#if activeSection === "runtime"}
       <section id="section-runtime" class="deck-section runtime-panel">
         <h2>{$_("runtime.title")}</h2>
 
@@ -2066,7 +2049,9 @@
           </div>
         {/if}
       </section>
+      {/if}
 
+      {#if activeSection === "pose"}
       <section id="section-axis" class="deck-section telemetry-panel">
         <h2>{$_("axis.title")}</h2>
 
@@ -2871,7 +2856,9 @@
           </p>
         </article>
       </section>
+      {/if}
 
+      {#if activeSection === "filter"}
       <section id="section-filter" class="deck-section filter-panel">
         <div class="filter-head">
           <h2>{$_("filter.title")}</h2>
@@ -2965,6 +2952,7 @@
           </div>
         </div>
       </section>
+      {/if}
 
       {#if snapshot.lastError}
         <p class="error">
@@ -2977,6 +2965,7 @@
           {$_("errors.ui_action_failed", { values: { message: actionError } })}
         </p>
       {/if}
+    {/if}
     </section>
 
     <aside class="console-column" aria-label={$_("logs.title")}>
@@ -3019,7 +3008,6 @@
         </div>
       </section>
     </aside>
-    {/if}
   </section>
 </main>
 
