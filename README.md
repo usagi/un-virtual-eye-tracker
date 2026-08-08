@@ -21,6 +21,8 @@ iFacialMocap(iPhone/iPad)、VMC Protocol(VMC/Waidayo/WebcamMotionCapture/VSeeFac
 1. `unvet-desktop.exe` を起動する。
 2. `Input Source` で "VMC / OSC UDP" など入力したい元を選択する。
     - UNMF/Z出力を使う場合は "UNMF/Z" を選択
+      - 同じPCのU.N. Motionは接続方法を`Auto（同じPC）`のまま使用
+      - LAN内の別PCでは`Address（LAN）`を選び、U.N. Motionに表示された`IP:port`を入力
       - 既定のbase keyは `un-motion/frame`
       - 既定のtopic modeは `frame` で、subscribe keyは `un-motion/frame/v1`
     - iFacialMocapを使う場合は基本的には "iFacialMocap UDP" を選択

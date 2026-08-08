@@ -96,6 +96,7 @@ impl ActiveInputReceiver {
 fn to_unmf_z_receiver_options(config: &unvet_config::InputConfig) -> UnmfZReceiverOptions {
  let mut options = UnmfZReceiverOptions::default();
  options.base_key_expr = config.input_unmf_z_key();
+ options.connect_address = config.input_unmf_z_connect();
  options.topic_mode = match config.unmf_z_topic_mode {
   UnmfZTopicMode::Frame => un_motion_frame_zenoh::TopicMode::Frame,
   UnmfZTopicMode::ByPrimarySource => un_motion_frame_zenoh::TopicMode::ByPrimarySource,

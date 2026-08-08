@@ -4,7 +4,7 @@ use glam::{EulerRot, Quat};
 use un_motion_frame::{
  BoneSample, GazeSample, HumanoidBone, MotionSignalValue, SampleState, TrackingState as UnmfTrackingState, TransformSample, UNMotionFrame,
 };
-use un_motion_frame_zenoh::{Subscriber, TopicMode, ZenohSubscriberBackend, ZenohTopicStrategy};
+use un_motion_frame_zenoh::{Subscriber, TopicMode, ZenohSessionConfig, ZenohSubscriberBackend, ZenohTopicStrategy};
 use unvet_core::{
  AppError, AppResult,
  model::{RawTrackingFrame, TrackingFrame},
@@ -40,6 +40,7 @@ pub struct ReceiverOptions {
  pub base_key_expr: String,
  pub topic_mode: TopicMode,
  pub poll_timeout: Duration,
+ pub connect_address: Option<String>,
 }
 
 impl Default for ReceiverOptions {
@@ -48,6 +49,7 @@ impl Default for ReceiverOptions {
    base_key_expr: UNMF_Z_DEFAULT_BASE_KEY_EXPR.to_owned(),
    topic_mode: TopicMode::Frame,
    poll_timeout: Duration::from_millis(UNMF_Z_DEFAULT_POLL_TIMEOUT_MS),
+   connect_address: None,
   }
  }
 }
@@ -101,7 +103,16 @@ impl UnmfZReceiver {
   self.disconnect();
   self.state = ConnectionState::Connecting;
 
-  let mut backend = ZenohSubscriberBackend::open_default().map_err(|error| {
+  let mut backend = match self.options.connect_address.as_deref() {
+   Some(address) => {
+    let config = ZenohSessionConfig::default()
+     .with_connect_endpoint(format!("tcp/{address}"))
+     .with_multicast_scouting(false);
+    ZenohSubscriberBackend::open(&config)
+   },
+   None => ZenohSubscriberBackend::open_default(),
+  }
+  .map_err(|error| {
    self.record_error(format!("failed to open Zenoh session for UNMF/Z input: {error}"));
    AppError::InvalidState(format!("failed to open Zenoh session for UNMF/Z input: {error}"))
   })?;
@@ -538,6 +549,17 @@ fn now_millis() -> u64 {
 mod tests {
  use super::*;
  use un_motion_frame::{BodyMotion, HumanoidPose, MotionSignal, Quatf, TransformSample};
+
+ #[test]
+ fn direct_connection_is_opt_in() {
+  let automatic = ReceiverOptions::default();
+  assert_eq!(automatic.connect_address, None);
+  let direct = ReceiverOptions {
+   connect_address: Some("192.168.1.20:39542".to_owned()),
+   ..ReceiverOptions::default()
+  };
+  assert_eq!(direct.connect_address.as_deref(), Some("192.168.1.20:39542"));
+ }
 
  fn rotation_sample(bone: HumanoidBone, yaw_deg: f32, pitch_deg: f32, roll_deg: f32) -> BoneSample {
   let quat = Quat::from_euler(EulerRot::YXZ, yaw_deg.to_radians(), pitch_deg.to_radians(), roll_deg.to_radians());

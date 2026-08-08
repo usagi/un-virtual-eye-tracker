@@ -132,6 +132,7 @@ pub struct InputConfig {
  pub vmc_osc_port: u16,
  pub unmf_z_key: String,
  pub unmf_z_topic_mode: UnmfZTopicMode,
+ pub unmf_z_connect: Option<String>,
 }
 
 impl Default for InputConfig {
@@ -144,6 +145,7 @@ impl Default for InputConfig {
    vmc_osc_port: 39539,
    unmf_z_key: "un-motion/frame".to_owned(),
    unmf_z_topic_mode: UnmfZTopicMode::default(),
+   unmf_z_connect: None,
   }
  }
 }
@@ -156,6 +158,15 @@ impl InputConfig {
   } else {
    trimmed.to_owned()
   }
+ }
+
+ pub fn input_unmf_z_connect(&self) -> Option<String> {
+  self
+   .unmf_z_connect
+   .as_deref()
+   .map(str::trim)
+   .filter(|value| !value.is_empty())
+   .map(str::to_owned)
  }
 }
 
@@ -542,6 +553,14 @@ mod tests {
   let parsed = AppConfig::from_toml(&source).expect("parse serialized config");
 
   assert_eq!(parsed, AppConfig::default());
+ }
+
+ #[test]
+ fn unmf_z_connect_is_optional_and_normalized() {
+  let mut input = InputConfig::default();
+  assert_eq!(input.input_unmf_z_connect(), None);
+  input.unmf_z_connect = Some(" 192.168.1.20:39542 ".to_owned());
+  assert_eq!(input.input_unmf_z_connect().as_deref(), Some("192.168.1.20:39542"));
  }
 
  #[test]

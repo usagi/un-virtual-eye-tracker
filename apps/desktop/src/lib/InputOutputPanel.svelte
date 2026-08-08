@@ -32,6 +32,8 @@
 	export let unmfZKeyDraft: string;
 	export let unmfZKeyDirty: boolean;
 	export let unmfZTopicModeDraft: UnmfZTopicMode;
+	export let unmfZConnectDraft: string;
+	export let unmfZConnectDirty: boolean;
 	export let vmcOscPortDraft: number;
 	export let vmcOscPortDirty: boolean;
 	export let vmcOscPassthroughEnabledDraft: boolean;
@@ -43,6 +45,9 @@
 	export let onUnmfZKeyInput: (event: Event) => void;
 	export let onApplyUnmfZKey: () => void;
 	export let onUnmfZTopicModeChange: (event: Event) => void;
+	export let onUnmfZConnectionModeChange: (mode: "auto" | "address") => void;
+	export let onUnmfZConnectInput: (event: Event) => void;
+	export let onApplyUnmfZConnect: () => void;
 	export let onVmcOscPortInput: (event: Event) => void;
 	export let onApplyVmcOscPort: () => void;
 	export let onVmcOscPassthroughEnabledToggle: (event: Event) => void;
@@ -52,6 +57,19 @@
 	export let onClutchHotkeyInput: (event: Event) => void;
 	export let onApplyClutchHotkey: () => void;
 	export let onClutchHotkeyModeChange: (event: Event) => void;
+
+	let observedUnmfZConnect = snapshot.unmfZConnect;
+	let unmfZDirectModeSelected = Boolean(snapshot.unmfZConnect);
+
+	$: if (snapshot.unmfZConnect !== observedUnmfZConnect) {
+		observedUnmfZConnect = snapshot.unmfZConnect;
+		unmfZDirectModeSelected = Boolean(snapshot.unmfZConnect);
+	}
+
+	function selectUnmfZConnectionMode(mode: "auto" | "address") {
+		unmfZDirectModeSelected = mode === "address";
+		onUnmfZConnectionModeChange(mode);
+	}
 </script>
 
 <section id="section-runtime" class="deck-section runtime-panel">
@@ -83,31 +101,71 @@
 		}`}
 	>
 		{#if snapshot.inputSource === "unmf_z"}
-			<div class="control compact">
-				<label for="unmf-z-key-input">{$_("runtime.unmf_z_key")}</label>
-				<div class="row-inline">
-					<input
-						id="unmf-z-key-input"
-						type="text"
-						placeholder="un-motion/frame"
-						value={unmfZKeyDraft}
-						on:input={onUnmfZKeyInput}
-					/>
-					<button type="button" class="action" disabled={!unmfZKeyDirty} on:click={onApplyUnmfZKey}> Apply </button>
+			<div class="control compact unmf-z-connection">
+				<span class="field-label">{$_("runtime.unmf_z_connection")}</span>
+				<div class="segmented-control unmf-z-connection-mode" aria-label={$_("runtime.unmf_z_connection")}>
+					<button
+						type="button"
+						class:active={!unmfZDirectModeSelected}
+						aria-pressed={!unmfZDirectModeSelected}
+						on:click={() => selectUnmfZConnectionMode("auto")}>{$_("runtime.unmf_z_auto")}</button
+					>
+					<button
+						type="button"
+						class:active={unmfZDirectModeSelected}
+						aria-pressed={unmfZDirectModeSelected}
+						on:click={() => selectUnmfZConnectionMode("address")}>{$_("runtime.unmf_z_address")}</button
+					>
 				</div>
 				<p class="hint">
-					Subscribe key: {snapshot.unmfZKey}/v1{snapshot.unmfZTopicMode === "frame" ? "" : "/**"}
+					{$_(unmfZDirectModeSelected ? "runtime.unmf_z_address_hint" : "runtime.unmf_z_auto_hint")}
 				</p>
 			</div>
 
-			<div class="control compact">
-				<label for="unmf-z-topic-mode">{$_("runtime.unmf_z_topic_mode")}</label>
-				<select id="unmf-z-topic-mode" value={unmfZTopicModeDraft} on:change={onUnmfZTopicModeChange}>
-					{#each unmfZTopicModes as option}
-						<option value={option.value}>{option.label}</option>
-					{/each}
-				</select>
-			</div>
+			{#if unmfZDirectModeSelected}
+				<div class="control compact">
+					<label for="unmf-z-connect-input">{$_("runtime.unmf_z_connect")}</label>
+					<div class="row-inline">
+						<input
+							id="unmf-z-connect-input"
+							type="text"
+							placeholder="192.168.1.20:39542"
+							value={unmfZConnectDraft}
+							on:input={onUnmfZConnectInput}
+						/>
+						<button type="button" class="action" disabled={!unmfZConnectDirty} on:click={onApplyUnmfZConnect}> Apply </button>
+					</div>
+				</div>
+			{/if}
+
+			<details class="unmf-z-advanced">
+				<summary>{$_("runtime.advanced_settings")}</summary>
+				<div class="control compact">
+					<label for="unmf-z-key-input">{$_("runtime.unmf_z_key")}</label>
+					<div class="row-inline">
+						<input
+							id="unmf-z-key-input"
+							type="text"
+							placeholder="un-motion/frame"
+							value={unmfZKeyDraft}
+							on:input={onUnmfZKeyInput}
+						/>
+						<button type="button" class="action" disabled={!unmfZKeyDirty} on:click={onApplyUnmfZKey}> Apply </button>
+					</div>
+					<p class="hint">
+						Subscribe key: {snapshot.unmfZKey}/v1{snapshot.unmfZTopicMode === "frame" ? "" : "/**"}
+					</p>
+				</div>
+
+				<div class="control compact">
+					<label for="unmf-z-topic-mode">{$_("runtime.unmf_z_topic_mode")}</label>
+					<select id="unmf-z-topic-mode" value={unmfZTopicModeDraft} on:change={onUnmfZTopicModeChange}>
+						{#each unmfZTopicModes as option}
+							<option value={option.value}>{option.label}</option>
+						{/each}
+					</select>
+				</div>
+			</details>
 		{/if}
 
 		{#if snapshot.inputSource === "vmc_osc"}

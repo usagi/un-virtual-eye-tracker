@@ -16,6 +16,7 @@
 		setInputSource,
 		setUnmfZKey,
 		setUnmfZTopicMode,
+		setUnmfZConnect,
 		setVmcOscPort,
 		setVmcOscPassthroughEnabled,
 		setVmcOscPassthroughMode,
@@ -103,6 +104,7 @@
 		vmcOscPort: 39539,
 		unmfZKey: "un-motion/frame",
 		unmfZTopicMode: "frame",
+		unmfZConnect: null,
 		vmcOscPassthroughEnabled: false,
 		vmcOscPassthroughMode: "raw_udp_forward",
 		vmcOscPassthroughTargets: [],
@@ -254,6 +256,8 @@
 	let unmfZKeyDraft = "un-motion/frame";
 	let unmfZKeyDirty = false;
 	let unmfZTopicModeDraft: UnmfZTopicMode = "frame";
+	let unmfZConnectDraft = "";
+	let unmfZConnectDirty = false;
 	let activeSection: AppSection = "pose";
 
 	let vmcOscPassthroughEnabledDraft = false;
@@ -719,6 +723,9 @@
 				unmfZKeyDraft = latest.unmfZKey;
 			}
 			unmfZTopicModeDraft = latest.unmfZTopicMode;
+			if (!unmfZConnectDirty) {
+				unmfZConnectDraft = latest.unmfZConnect ?? "";
+			}
 
 			vmcOscPassthroughEnabledDraft = latest.vmcOscPassthroughEnabled;
 			vmcOscPassthroughModeDraft = latest.vmcOscPassthroughMode;
@@ -1137,6 +1144,29 @@
 		void applyAction("Set UNMF/Z topic mode", () => setUnmfZTopicMode(mode));
 	}
 
+	function onUnmfZConnectionModeChange(mode: "auto" | "address") {
+		if (mode === "address") return;
+		unmfZConnectDraft = "";
+		unmfZConnectDirty = false;
+		void applyAction("Set UNMF/Z connection=auto", () => setUnmfZConnect(null));
+	}
+
+	function onUnmfZConnectInput(event: Event) {
+		unmfZConnectDraft = (event.currentTarget as HTMLInputElement).value;
+		unmfZConnectDirty = unmfZConnectDraft.trim() !== (snapshot.unmfZConnect ?? "");
+	}
+
+	function onApplyUnmfZConnect() {
+		const connect = unmfZConnectDraft.trim();
+		if (!connect) {
+			pushLog("warn", "ui", "UNMF/Z address requires IP:port");
+			return;
+		}
+		void applyAction(`Set UNMF/Z connection=${connect}`, () => setUnmfZConnect(connect)).finally(() => {
+			unmfZConnectDirty = unmfZConnectDraft.trim() !== (snapshot.unmfZConnect ?? "");
+		});
+	}
+
 	function onVmcOscPassthroughEnabledToggle(event: Event) {
 		const enabled = (event.currentTarget as HTMLInputElement).checked;
 		vmcOscPassthroughEnabledDraft = enabled;
@@ -1539,6 +1569,8 @@
 						{unmfZKeyDraft}
 						{unmfZKeyDirty}
 						{unmfZTopicModeDraft}
+						{unmfZConnectDraft}
+						{unmfZConnectDirty}
 						{vmcOscPortDraft}
 						{vmcOscPortDirty}
 						{vmcOscPassthroughEnabledDraft}
@@ -1550,6 +1582,9 @@
 						{onUnmfZKeyInput}
 						{onApplyUnmfZKey}
 						{onUnmfZTopicModeChange}
+						{onUnmfZConnectionModeChange}
+						{onUnmfZConnectInput}
+						{onApplyUnmfZConnect}
 						{onVmcOscPortInput}
 						{onApplyVmcOscPort}
 						{onVmcOscPassthroughEnabledToggle}

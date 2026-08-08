@@ -158,6 +158,12 @@ impl RuntimeInputReceiver {
      .last_subscribe_key_expr
      .as_deref()
      .unwrap_or(receiver.options().base_key_expr.as_str());
+    let connection = receiver
+     .options()
+     .connect_address
+     .as_deref()
+     .map(|address| format!("direct {address}"))
+     .unwrap_or_else(|| "automatic discovery".to_owned());
     if stats.messages_received > 0 {
      return Some(format!(
       "UNMF/Z frames received on {subscribe_key}, waiting for a usable head pose to combine with partial tracking data"
@@ -165,7 +171,7 @@ impl RuntimeInputReceiver {
     }
 
     Some(format!(
-     "no UNMF/Z frames received yet on {subscribe_key}; verify the publisher key and topic mode"
+     "no UNMF/Z frames received yet on {subscribe_key} via {connection}; verify the connection, publisher key, and topic mode"
     ))
    },
    Self::VmcOsc(receiver) => {
@@ -199,6 +205,7 @@ fn to_unmf_z_receiver_options(config: &InputConfig) -> UnmfZReceiverOptions {
  let key = config.input_unmf_z_key();
  options.base_key_expr = key;
  options.topic_mode = to_unmf_z_topic_mode(config.unmf_z_topic_mode);
+ options.connect_address = config.input_unmf_z_connect();
  options
 }
 
@@ -209,6 +216,16 @@ fn normalize_unmf_z_key(key: &str) -> String {
  } else {
   trimmed.to_owned()
  }
+}
+
+fn normalize_unmf_z_connect(connect: Option<&str>) -> Result<Option<String>, String> {
+ let Some(address) = connect.map(str::trim).filter(|value| !value.is_empty()) else {
+  return Ok(None);
+ };
+ address
+  .parse::<std::net::SocketAddr>()
+  .map(|_| Some(address.to_owned()))
+  .map_err(|_| "UNMF/Z connection must be an IP:port address".to_owned())
 }
 
 fn to_unmf_z_topic_mode(mode: UnmfZTopicMode) -> un_motion_frame_zenoh::TopicMode {
@@ -243,6 +260,7 @@ struct RuntimeSnapshot {
  vmc_osc_port: u16,
  unmf_z_key: String,
  unmf_z_topic_mode: UnmfZTopicMode,
+ unmf_z_connect: Option<String>,
  vmc_osc_passthrough_enabled: bool,
  vmc_osc_passthrough_mode: VmcOscPassthroughMode,
  vmc_osc_passthrough_targets: Vec<String>,
@@ -308,6 +326,7 @@ impl RuntimeSnapshot {
    vmc_osc_port: config.input.vmc_osc_port,
    unmf_z_key: config.input.input_unmf_z_key(),
    unmf_z_topic_mode: config.input.unmf_z_topic_mode,
+   unmf_z_connect: config.input.input_unmf_z_connect(),
    vmc_osc_passthrough_enabled: config.vmc_osc_passthrough.enabled,
    vmc_osc_passthrough_mode: config.vmc_osc_passthrough.mode,
    vmc_osc_passthrough_targets: config.vmc_osc_passthrough.targets.clone(),
@@ -421,6 +440,7 @@ struct RuntimeShared {
  desired_vmc_osc_port: u16,
  desired_unmf_z_key: String,
  desired_unmf_z_topic_mode: UnmfZTopicMode,
+ desired_unmf_z_connect: Option<String>,
  desired_vmc_osc_passthrough_enabled: bool,
  desired_vmc_osc_passthrough_mode: VmcOscPassthroughMode,
  desired_vmc_osc_passthrough_targets: Vec<String>,
@@ -474,6 +494,7 @@ impl RuntimeState {
     desired_vmc_osc_port: snapshot.vmc_osc_port,
     desired_unmf_z_key: snapshot.unmf_z_key.clone(),
     desired_unmf_z_topic_mode: snapshot.unmf_z_topic_mode,
+    desired_unmf_z_connect: snapshot.unmf_z_connect.clone(),
     desired_vmc_osc_passthrough_enabled: snapshot.vmc_osc_passthrough_enabled,
     desired_vmc_osc_passthrough_mode: snapshot.vmc_osc_passthrough_mode,
     desired_vmc_osc_passthrough_targets: snapshot.vmc_osc_passthrough_targets.clone(),
@@ -524,6 +545,7 @@ struct RuntimeDesired {
  vmc_osc_port: u16,
  unmf_z_key: String,
  unmf_z_topic_mode: UnmfZTopicMode,
+ unmf_z_connect: Option<String>,
  vmc_osc_passthrough_enabled: bool,
  vmc_osc_passthrough_mode: VmcOscPassthroughMode,
  vmc_osc_passthrough_targets: Vec<String>,
@@ -883,6 +905,18 @@ fn set_unmf_z_topic_mode(mode: UnmfZTopicMode, state: State<RuntimeState>) {
 }
 
 #[tauri::command]
+fn set_unmf_z_connect(connect: Option<String>, state: State<RuntimeState>) -> Result<(), String> {
+ let connect = normalize_unmf_z_connect(connect.as_deref())?;
+ let mut guard = state.shared.lock().expect("runtime state lock");
+ guard.desired_unmf_z_connect = connect.clone();
+ guard.snapshot.unmf_z_connect = connect;
+ guard.snapshot.updated_at_ms = now_millis();
+ drop(guard);
+ persist_session_settings_if_enabled_or_set_error(state.inner());
+ Ok(())
+}
+
+#[tauri::command]
 fn set_vmc_osc_passthrough_enabled(enabled: bool, state: State<RuntimeState>) {
  let mut guard = state.shared.lock().expect("runtime state lock");
  guard.desired_vmc_osc_passthrough_enabled = enabled;
@@ -1114,6 +1148,7 @@ pub fn run() {
    set_vmc_osc_port,
    set_unmf_z_key,
    set_unmf_z_topic_mode,
+   set_unmf_z_connect,
    set_vmc_osc_passthrough_enabled,
    set_vmc_osc_passthrough_mode,
    set_vmc_osc_passthrough_targets,
@@ -1521,6 +1556,13 @@ fn spawn_runtime_loop(shared: Arc<Mutex<RuntimeShared>>, config: AppConfig) {
     }
    }
 
+   if desired.unmf_z_connect != active_input_config.input_unmf_z_connect() {
+    active_input_config.unmf_z_connect = desired.unmf_z_connect.clone();
+    if matches!(active_input_source, InputSource::UnmfZ) {
+     input_needs_reconnect = true;
+    }
+   }
+
    if desired.input_source != active_input_source {
     active_input_config.source = desired.input_source;
     active_input_source = desired.input_source;
@@ -1816,6 +1858,7 @@ fn consume_desired(shared: &Arc<Mutex<RuntimeShared>>) -> RuntimeDesired {
   vmc_osc_port: guard.desired_vmc_osc_port,
   unmf_z_key: guard.desired_unmf_z_key.clone(),
   unmf_z_topic_mode: guard.desired_unmf_z_topic_mode,
+  unmf_z_connect: guard.desired_unmf_z_connect.clone(),
   vmc_osc_passthrough_enabled: guard.desired_vmc_osc_passthrough_enabled,
   vmc_osc_passthrough_mode: guard.desired_vmc_osc_passthrough_mode,
   vmc_osc_passthrough_targets: guard.desired_vmc_osc_passthrough_targets.clone(),
@@ -1963,6 +2006,7 @@ fn persist_session_settings_if_enabled(state: &RuntimeState) -> Result<(), Strin
   vmc_osc_port,
   unmf_z_key,
   unmf_z_topic_mode,
+  unmf_z_connect,
   vmc_osc_passthrough_enabled,
   vmc_osc_passthrough_mode,
   vmc_osc_passthrough_targets,
@@ -2004,6 +2048,7 @@ fn persist_session_settings_if_enabled(state: &RuntimeState) -> Result<(), Strin
    guard.snapshot.vmc_osc_port,
    guard.snapshot.unmf_z_key.clone(),
    guard.snapshot.unmf_z_topic_mode,
+   guard.snapshot.unmf_z_connect.clone(),
    guard.snapshot.vmc_osc_passthrough_enabled,
    guard.snapshot.vmc_osc_passthrough_mode,
    guard.snapshot.vmc_osc_passthrough_targets.clone(),
@@ -2048,6 +2093,7 @@ fn persist_session_settings_if_enabled(state: &RuntimeState) -> Result<(), Strin
  config.input.vmc_osc_port = vmc_osc_port;
  config.input.unmf_z_key = normalize_unmf_z_key(&unmf_z_key);
  config.input.unmf_z_topic_mode = unmf_z_topic_mode;
+ config.input.unmf_z_connect = unmf_z_connect;
  config.vmc_osc_passthrough.enabled = vmc_osc_passthrough_enabled;
  config.vmc_osc_passthrough.mode = vmc_osc_passthrough_mode;
  config.vmc_osc_passthrough.targets = vmc_osc_passthrough_targets;
@@ -2374,6 +2420,17 @@ mod tests {
  #[test]
  fn default_clutch_shortcut_parses_as_global_shortcut() {
   assert!(parse_global_shortcut("Ctrl+Shift+F12").is_ok());
+ }
+
+ #[test]
+ fn unmf_z_connect_normalization_preserves_auto_and_validates_ip_port() {
+  assert_eq!(normalize_unmf_z_connect(None).unwrap(), None);
+  assert_eq!(normalize_unmf_z_connect(Some("  ")).unwrap(), None);
+  assert_eq!(
+   normalize_unmf_z_connect(Some("192.168.1.20:39542")).unwrap(),
+   Some("192.168.1.20:39542".to_owned())
+  );
+  assert!(normalize_unmf_z_connect(Some("192.168.1.20")).is_err());
  }
 
  #[test]

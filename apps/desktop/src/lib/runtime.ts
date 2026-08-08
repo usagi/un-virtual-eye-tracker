@@ -25,6 +25,7 @@ export type RuntimeSnapshot = {
 	vmcOscPort: number;
 	unmfZKey: string;
 	unmfZTopicMode: UnmfZTopicMode;
+	unmfZConnect: string | null;
 	vmcOscPassthroughEnabled: boolean;
 	vmcOscPassthroughMode: VmcOscPassthroughMode;
 	vmcOscPassthroughTargets: string[];
@@ -152,6 +153,8 @@ export const setVmcOscPort = (port: number) => invokeRuntime<void>("set_vmc_osc_
 export const setUnmfZKey = (key: string) => invokeRuntime<void>("set_unmf_z_key", { key });
 
 export const setUnmfZTopicMode = (mode: UnmfZTopicMode) => invokeRuntime<void>("set_unmf_z_topic_mode", { mode });
+
+export const setUnmfZConnect = (connect: string | null) => invokeRuntime<void>("set_unmf_z_connect", { connect });
 
 export const setVmcOscPassthroughEnabled = (enabled: boolean) => invokeRuntime<void>("set_vmc_osc_passthrough_enabled", { enabled });
 

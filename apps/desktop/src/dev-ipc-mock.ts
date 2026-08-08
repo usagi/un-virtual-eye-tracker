@@ -29,6 +29,7 @@ const runtimeSnapshot = {
 	vmcOscPort: 39539,
 	unmfZKey: "un-motion/frame/v1",
 	unmfZTopicMode: "frame",
+	unmfZConnect: null,
 	vmcOscPassthroughEnabled: false,
 	vmcOscPassthroughMode: "raw_udp_forward",
 	vmcOscPassthroughTargets: [],

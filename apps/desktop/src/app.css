@@ -801,6 +801,30 @@ body {
 	min-height: 340px;
 }
 
+.unmf-z-connection-mode {
+	max-width: 100%;
+}
+
+.unmf-z-advanced {
+	display: grid;
+	gap: 8px;
+}
+
+.unmf-z-advanced summary {
+	cursor: pointer;
+	color: var(--ink-soft);
+	font-size: 12px;
+	font-weight: 600;
+}
+
+.unmf-z-advanced[open] summary {
+	margin-bottom: 8px;
+}
+
+.unmf-z-advanced .control + .control {
+	margin-top: 8px;
+}
+
 .clutch-settings {
 	padding-top: 2px;
 }
@@ -810,7 +834,8 @@ body {
 	gap: 5px;
 }
 
-label {
+label,
+.field-label {
 	font-size: 12px;
 	color: var(--ink-soft);
 }

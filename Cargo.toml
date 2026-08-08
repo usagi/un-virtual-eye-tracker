@@ -31,4 +31,4 @@ toml = "0.8"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
 un-motion-frame = "1.1.0"
-un-motion-frame-zenoh = "1.0"
+un-motion-frame-zenoh = "1.1"
