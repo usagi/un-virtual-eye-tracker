@@ -129,7 +129,7 @@
 						<input
 							id="unmf-z-connect-input"
 							type="text"
-							placeholder="192.168.1.20:39542"
+							placeholder="192.168.1.20:47447"
 							value={unmfZConnectDraft}
 							on:input={onUnmfZConnectInput}
 						/>

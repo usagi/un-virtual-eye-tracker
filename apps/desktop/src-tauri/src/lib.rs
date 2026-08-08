@@ -2427,8 +2427,8 @@ mod tests {
   assert_eq!(normalize_unmf_z_connect(None).unwrap(), None);
   assert_eq!(normalize_unmf_z_connect(Some("  ")).unwrap(), None);
   assert_eq!(
-   normalize_unmf_z_connect(Some("192.168.1.20:39542")).unwrap(),
-   Some("192.168.1.20:39542".to_owned())
+   normalize_unmf_z_connect(Some("192.168.1.20:47447")).unwrap(),
+   Some("192.168.1.20:47447".to_owned())
   );
   assert!(normalize_unmf_z_connect(Some("192.168.1.20")).is_err());
  }

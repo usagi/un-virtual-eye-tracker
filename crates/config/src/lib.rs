@@ -559,8 +559,8 @@ mod tests {
  fn unmf_z_connect_is_optional_and_normalized() {
   let mut input = InputConfig::default();
   assert_eq!(input.input_unmf_z_connect(), None);
-  input.unmf_z_connect = Some(" 192.168.1.20:39542 ".to_owned());
-  assert_eq!(input.input_unmf_z_connect().as_deref(), Some("192.168.1.20:39542"));
+  input.unmf_z_connect = Some(" 192.168.1.20:47447 ".to_owned());
+  assert_eq!(input.input_unmf_z_connect().as_deref(), Some("192.168.1.20:47447"));
  }
 
  #[test]

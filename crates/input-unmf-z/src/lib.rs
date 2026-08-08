@@ -105,9 +105,7 @@ impl UnmfZReceiver {
 
   let mut backend = match self.options.connect_address.as_deref() {
    Some(address) => {
-    let config = ZenohSessionConfig::default()
-     .with_connect_endpoint(format!("tcp/{address}"))
-     .with_multicast_scouting(false);
+    let config = ZenohSessionConfig::default().with_connect_endpoint(format!("tcp/{address}"));
     ZenohSubscriberBackend::open(&config)
    },
    None => ZenohSubscriberBackend::open_default(),
@@ -555,10 +553,10 @@ mod tests {
   let automatic = ReceiverOptions::default();
   assert_eq!(automatic.connect_address, None);
   let direct = ReceiverOptions {
-   connect_address: Some("192.168.1.20:39542".to_owned()),
+   connect_address: Some("192.168.1.20:47447".to_owned()),
    ..ReceiverOptions::default()
   };
-  assert_eq!(direct.connect_address.as_deref(), Some("192.168.1.20:39542"));
+  assert_eq!(direct.connect_address.as_deref(), Some("192.168.1.20:47447"));
  }
 
  fn rotation_sample(bone: HumanoidBone, yaw_deg: f32, pitch_deg: f32, roll_deg: f32) -> BoneSample {
