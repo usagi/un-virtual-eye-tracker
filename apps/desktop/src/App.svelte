@@ -256,7 +256,9 @@
 	let unmfZKeyDraft = "un-motion/frame";
 	let unmfZKeyDirty = false;
 	let unmfZTopicModeDraft: UnmfZTopicMode = "frame";
-	let unmfZConnectDraft = "";
+	let unmfZLanEnabledDraft = false;
+	let unmfZHostDraft = "";
+	let unmfZPortDraft = 47447;
 	let unmfZConnectDirty = false;
 	let activeSection: AppSection = "pose";
 
@@ -724,7 +726,10 @@
 			}
 			unmfZTopicModeDraft = latest.unmfZTopicMode;
 			if (!unmfZConnectDirty) {
-				unmfZConnectDraft = latest.unmfZConnect ?? "";
+				const endpoint = splitUnmfZConnect(latest.unmfZConnect);
+				unmfZLanEnabledDraft = endpoint !== null;
+				unmfZHostDraft = endpoint?.host ?? "";
+				unmfZPortDraft = endpoint?.port ?? 47447;
 			}
 
 			vmcOscPassthroughEnabledDraft = latest.vmcOscPassthroughEnabled;
@@ -1144,26 +1149,55 @@
 		void applyAction("Set UNMF/Z topic mode", () => setUnmfZTopicMode(mode));
 	}
 
-	function onUnmfZConnectionModeChange(mode: "auto" | "address") {
-		if (mode === "address") return;
-		unmfZConnectDraft = "";
-		unmfZConnectDirty = false;
-		void applyAction("Set UNMF/Z connection=auto", () => setUnmfZConnect(null));
+	function splitUnmfZConnect(connect: string | null): { host: string; port: number } | null {
+		if (!connect) return null;
+		const separator = connect.lastIndexOf(":");
+		if (separator <= 0) return null;
+		const host = connect.slice(0, separator);
+		const port = Number(connect.slice(separator + 1));
+		return Number.isInteger(port) && port >= 1 && port <= 65535 ? { host, port } : null;
 	}
 
-	function onUnmfZConnectInput(event: Event) {
-		unmfZConnectDraft = (event.currentTarget as HTMLInputElement).value;
-		unmfZConnectDirty = unmfZConnectDraft.trim() !== (snapshot.unmfZConnect ?? "");
+	function unmfZConnectFromDraft(): string | null {
+		if (!unmfZLanEnabledDraft) return null;
+		const host = unmfZHostDraft.trim();
+		return host ? `${host}:${unmfZPortDraft}` : null;
+	}
+
+	function updateUnmfZConnectDirty() {
+		unmfZConnectDirty = unmfZLanEnabledDraft ? unmfZConnectFromDraft() !== snapshot.unmfZConnect : snapshot.unmfZConnect !== null;
+	}
+
+	function onUnmfZLanEnabledToggle(event: Event) {
+		unmfZLanEnabledDraft = (event.currentTarget as HTMLInputElement).checked;
+		if (unmfZLanEnabledDraft) {
+			// Enabling LAN starts an incomplete draft until the user enters an IP address.
+			// Keep polling snapshots from reverting the toggle during that edit.
+			unmfZConnectDirty = true;
+			return;
+		}
+		unmfZConnectDirty = true;
+		void applyAction("Set UNMF/Z LAN connection=off", () => setUnmfZConnect(null)).finally(updateUnmfZConnectDirty);
+	}
+
+	function onUnmfZHostInput(event: Event) {
+		unmfZHostDraft = (event.currentTarget as HTMLInputElement).value;
+		updateUnmfZConnectDirty();
+	}
+
+	function onUnmfZPortInput(event: Event) {
+		unmfZPortDraft = Number((event.currentTarget as HTMLInputElement).value);
+		updateUnmfZConnectDirty();
 	}
 
 	function onApplyUnmfZConnect() {
-		const connect = unmfZConnectDraft.trim();
-		if (!connect) {
-			pushLog("warn", "ui", "UNMF/Z address requires IP:port");
+		const connect = unmfZConnectFromDraft();
+		if (!connect || !Number.isInteger(unmfZPortDraft) || unmfZPortDraft < 1 || unmfZPortDraft > 65535) {
+			pushLog("warn", "ui", "UNMF/Z LAN connection requires a valid IP address and port");
 			return;
 		}
 		void applyAction(`Set UNMF/Z connection=${connect}`, () => setUnmfZConnect(connect)).finally(() => {
-			unmfZConnectDirty = unmfZConnectDraft.trim() !== (snapshot.unmfZConnect ?? "");
+			updateUnmfZConnectDirty();
 		});
 	}
 
@@ -1569,7 +1603,9 @@
 						{unmfZKeyDraft}
 						{unmfZKeyDirty}
 						{unmfZTopicModeDraft}
-						{unmfZConnectDraft}
+						{unmfZLanEnabledDraft}
+						{unmfZHostDraft}
+						{unmfZPortDraft}
 						{unmfZConnectDirty}
 						{vmcOscPortDraft}
 						{vmcOscPortDirty}
@@ -1582,8 +1618,9 @@
 						{onUnmfZKeyInput}
 						{onApplyUnmfZKey}
 						{onUnmfZTopicModeChange}
-						{onUnmfZConnectionModeChange}
-						{onUnmfZConnectInput}
+						{onUnmfZLanEnabledToggle}
+						{onUnmfZHostInput}
+						{onUnmfZPortInput}
 						{onApplyUnmfZConnect}
 						{onVmcOscPortInput}
 						{onApplyVmcOscPort}

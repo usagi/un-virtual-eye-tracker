@@ -32,7 +32,9 @@
 	export let unmfZKeyDraft: string;
 	export let unmfZKeyDirty: boolean;
 	export let unmfZTopicModeDraft: UnmfZTopicMode;
-	export let unmfZConnectDraft: string;
+	export let unmfZLanEnabledDraft: boolean;
+	export let unmfZHostDraft: string;
+	export let unmfZPortDraft: number;
 	export let unmfZConnectDirty: boolean;
 	export let vmcOscPortDraft: number;
 	export let vmcOscPortDirty: boolean;
@@ -45,8 +47,9 @@
 	export let onUnmfZKeyInput: (event: Event) => void;
 	export let onApplyUnmfZKey: () => void;
 	export let onUnmfZTopicModeChange: (event: Event) => void;
-	export let onUnmfZConnectionModeChange: (mode: "auto" | "address") => void;
-	export let onUnmfZConnectInput: (event: Event) => void;
+	export let onUnmfZLanEnabledToggle: (event: Event) => void;
+	export let onUnmfZHostInput: (event: Event) => void;
+	export let onUnmfZPortInput: (event: Event) => void;
 	export let onApplyUnmfZConnect: () => void;
 	export let onVmcOscPortInput: (event: Event) => void;
 	export let onApplyVmcOscPort: () => void;
@@ -57,19 +60,6 @@
 	export let onClutchHotkeyInput: (event: Event) => void;
 	export let onApplyClutchHotkey: () => void;
 	export let onClutchHotkeyModeChange: (event: Event) => void;
-
-	let observedUnmfZConnect = snapshot.unmfZConnect;
-	let unmfZDirectModeSelected = Boolean(snapshot.unmfZConnect);
-
-	$: if (snapshot.unmfZConnect !== observedUnmfZConnect) {
-		observedUnmfZConnect = snapshot.unmfZConnect;
-		unmfZDirectModeSelected = Boolean(snapshot.unmfZConnect);
-	}
-
-	function selectUnmfZConnectionMode(mode: "auto" | "address") {
-		unmfZDirectModeSelected = mode === "address";
-		onUnmfZConnectionModeChange(mode);
-	}
 </script>
 
 <section id="section-runtime" class="deck-section runtime-panel">
@@ -102,39 +92,42 @@
 	>
 		{#if snapshot.inputSource === "unmf_z"}
 			<div class="control compact unmf-z-connection">
-				<span class="field-label">{$_("runtime.unmf_z_connection")}</span>
-				<div class="segmented-control unmf-z-connection-mode" aria-label={$_("runtime.unmf_z_connection")}>
-					<button
-						type="button"
-						class:active={!unmfZDirectModeSelected}
-						aria-pressed={!unmfZDirectModeSelected}
-						on:click={() => selectUnmfZConnectionMode("auto")}>{$_("runtime.unmf_z_auto")}</button
-					>
-					<button
-						type="button"
-						class:active={unmfZDirectModeSelected}
-						aria-pressed={unmfZDirectModeSelected}
-						on:click={() => selectUnmfZConnectionMode("address")}>{$_("runtime.unmf_z_address")}</button
-					>
-				</div>
-				<p class="hint">
-					{$_(unmfZDirectModeSelected ? "runtime.unmf_z_address_hint" : "runtime.unmf_z_auto_hint")}
-				</p>
+				<label class="switch unmf-z-lan-toggle">
+					<input type="checkbox" checked={unmfZLanEnabledDraft} on:change={onUnmfZLanEnabledToggle} />
+					<span>
+						<strong>{$_("runtime.unmf_z_lan")}</strong>
+						<small>{$_("runtime.unmf_z_lan_hint")}</small>
+					</span>
+				</label>
 			</div>
 
-			{#if unmfZDirectModeSelected}
-				<div class="control compact">
-					<label for="unmf-z-connect-input">{$_("runtime.unmf_z_connect")}</label>
-					<div class="row-inline">
+			{#if unmfZLanEnabledDraft}
+				<div class="unmf-z-endpoint-fields">
+					<label for="unmf-z-host-input">
+						<span>{$_("runtime.unmf_z_host")}</span>
 						<input
-							id="unmf-z-connect-input"
+							id="unmf-z-host-input"
 							type="text"
-							placeholder="192.168.1.20:47447"
-							value={unmfZConnectDraft}
-							on:input={onUnmfZConnectInput}
+							placeholder="192.168.1.20"
+							value={unmfZHostDraft}
+							on:input={onUnmfZHostInput}
 						/>
-						<button type="button" class="action" disabled={!unmfZConnectDirty} on:click={onApplyUnmfZConnect}> Apply </button>
-					</div>
+					</label>
+					<label for="unmf-z-port-input">
+						<span>{$_("runtime.unmf_z_port")}</span>
+						<input
+							id="unmf-z-port-input"
+							type="number"
+							min="1"
+							max="65535"
+							step="1"
+							value={unmfZPortDraft}
+							on:input={onUnmfZPortInput}
+						/>
+					</label>
+					<button type="button" class="action" disabled={!unmfZConnectDirty} on:click={onApplyUnmfZConnect}>
+						{$_("runtime.apply")}
+					</button>
 				</div>
 			{/if}
 
