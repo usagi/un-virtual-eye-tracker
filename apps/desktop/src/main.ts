@@ -1,4 +1,11 @@
+import "./vendor/unuit/unuit.css";
+import "./vendor/unuit/controls.css";
+import "./vendor/unuit/decoration.css";
+import "./vendor/unuit/motion.css";
 import "./app.css";
+import "./vendor/unuit/theme-preview.css";
+import "./vendor/unuit/theme-bridge.css";
+import "./appearance.css";
 import App from "./App.svelte";
 import { mount } from "svelte";
 import { waitLocale } from "svelte-i18n";

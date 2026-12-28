@@ -1,2 +1,19 @@
 # Keep Rust source files on LF so rustfmt checks are stable across platforms.
 *.rs text eol=lf
+
+# Preserve bundled UNUIT snapshot hashes across Windows checkouts.
+vendor/unuit/** -text
+apps/desktop/src/vendor/unuit/** text eol=lf
+
+# Preserve upstream bytes (including mixed line endings) for SHA256SUMS.
+vendor/unpm-build/** -text
+vendor/un-packagemanager/** -text
+xtask/notice-sources/*.txt -text
+apps/native/vendor/unuit/** -text
+apps/native/LICENSE.unuit -text
+
+# Snapshot list and release documents are audited as exact bytes.
+CHANGELOG.md text eol=lf
+docs/migration-2.2.md text eol=lf
+apps/native/README.md text eol=lf
+apps/native/managed-install.md text eol=lf

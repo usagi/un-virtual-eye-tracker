@@ -25,6 +25,8 @@ pub enum ConnectionState {
 #[derive(Debug, Clone)]
 pub struct ReceiverOptions {
  pub host: String,
+ /// Local address that listens for UDP. A phone needs every interface; tests stay on this PC.
+ pub bind_host: String,
  pub udp_port: u16,
  pub tcp_port: u16,
  pub use_tcp: bool,
@@ -35,6 +37,7 @@ impl Default for ReceiverOptions {
  fn default() -> Self {
   Self {
    host: "0.0.0.0".to_owned(),
+   bind_host: "0.0.0.0".to_owned(),
    udp_port: IFACIALMOCAP_UDP_PORT,
    tcp_port: IFACIALMOCAP_TCP_PORT,
    use_tcp: false,
@@ -109,17 +112,17 @@ impl IfacialMocapReceiver {
 
   self.state = ConnectionState::Connecting;
 
-  let preferred_bind_address = format!("0.0.0.0:{}", self.options.udp_port);
+  let preferred_bind_address = format!("{}:{}", self.options.bind_host, self.options.udp_port);
   let socket = match UdpSocket::bind(&preferred_bind_address) {
    Ok(socket) => socket,
    Err(error) if error.kind() == std::io::ErrorKind::AddrInUse => {
     // When another process already owns the configured local UDP port,
     // fall back to an ephemeral port so a second GUI/runtime can still receive.
-    match UdpSocket::bind("0.0.0.0:0") {
+    match UdpSocket::bind(format!("{}:0", self.options.bind_host)) {
      Ok(socket) => socket,
      Err(fallback_error) => {
       self.record_error(format!(
-       "failed to bind UDP socket on {preferred_bind_address} (in use) and fallback 0.0.0.0:0: {fallback_error}"
+       "failed to bind UDP socket on {preferred_bind_address} (in use) and fallback to a free port: {fallback_error}"
       ));
       return Err(AppError::from(fallback_error));
      },
@@ -186,7 +189,7 @@ impl IfacialMocapReceiver {
    },
   };
 
-  let stream = match TcpStream::connect(destination) {
+  let stream = match TcpStream::connect_timeout(&destination, Duration::from_secs(2)) {
    Ok(stream) => stream,
    Err(error) => {
     self.record_error(format!("failed to connect TCP stream to {destination}: {error}"));
@@ -247,7 +250,8 @@ impl IfacialMocapReceiver {
    return;
   };
 
-  loop {
+  // Bound drain time so continuous input cannot starve control or shutdown.
+  for _ in 0..256 {
    match socket.recv_from(&mut self.receive_buffer) {
     Ok((size, _source)) => {
      self.stats.udp_packets_received += 1;
@@ -307,7 +311,8 @@ impl IfacialMocapReceiver {
    return;
   };
 
-  loop {
+  // Bound drain time so continuous input cannot starve control or shutdown.
+  for _ in 0..256 {
    match stream.read(&mut self.tcp_read_buffer) {
     Ok(0) => {
      self.record_error("TCP stream closed by peer".to_owned());

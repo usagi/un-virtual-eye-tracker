@@ -110,6 +110,8 @@ impl NeutralPoseCalibration {
   }
 
   TrackingFrame {
+   parts: frame.parts,
+   eye_pitch_up_positive: frame.eye_pitch_up_positive,
    timestamp_ms: frame.timestamp_ms,
    head_yaw_deg: frame.head_yaw_deg - self.offsets.head_yaw_offset_deg,
    head_pitch_deg: frame.head_pitch_deg - self.offsets.head_pitch_offset_deg,
@@ -134,6 +136,8 @@ mod tests {
 
  fn sample_frame() -> TrackingFrame {
   TrackingFrame {
+   parts: Default::default(),
+   eye_pitch_up_positive: false,
    timestamp_ms: 100,
    head_yaw_deg: 4.0,
    head_pitch_deg: -2.0,

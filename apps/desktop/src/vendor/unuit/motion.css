@@ -1,0 +1,27 @@
+/* Optional transitions. The empty tracks share the space left by the thumb. */
+@layer unuit-motion {
+  @media (forced-colors: none) and (prefers-reduced-motion: no-preference) {
+    .un-switch.un-slide {
+      grid-template-columns: 0fr auto 1fr;
+      transition: grid-template-columns var(--un-motion-duration, 140ms) ease;
+    }
+
+    .un-switch.un-slide:checked {
+      grid-template-columns: 1fr auto 0fr;
+    }
+
+    .un-switch.un-slide::before {
+      grid-column: 2;
+    }
+
+    @media (hover: hover) {
+      .un-button.un-lift:enabled {
+        transition: translate var(--un-motion-duration, 140ms) ease;
+      }
+
+      .un-button.un-lift:enabled:hover:not(:active) {
+        translate: 0 -1px;
+      }
+    }
+  }
+}

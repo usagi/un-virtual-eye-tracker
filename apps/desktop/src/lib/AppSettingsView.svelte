@@ -1,4 +1,5 @@
 <script lang="ts">
+	import StartupChoice from "./StartupChoice.svelte";
 	import { _ } from "svelte-i18n";
 	import AboutSettingsCard from "./AboutSettingsCard.svelte";
 	import LanguageSettingsCard from "./LanguageSettingsCard.svelte";
@@ -6,6 +7,9 @@
 	import type { AppSettings, ThemeMode } from "./runtime";
 
 	export let appSettings: AppSettings;
+	export let disabled: boolean;
+	export let inherited: boolean;
+	export let mode: ThemeMode;
 	export let availableLocales: string[];
 	export let appVersion: string;
 	export let onSetThemeMode: (mode: ThemeMode) => void;
@@ -21,8 +25,9 @@
 	</div>
 	<div class="settings-scroll">
 		<div class="settings-grid">
-			<ThemeSettingsCard mode={appSettings.themeMode} {onSetThemeMode} />
+			<ThemeSettingsCard {inherited} {mode} {disabled} {onSetThemeMode} />
 			<LanguageSettingsCard {appSettings} {availableLocales} {onSetLocale} />
+			<StartupChoice />
 			<AboutSettingsCard {appVersion} />
 		</div>
 	</div>

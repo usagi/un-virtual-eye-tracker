@@ -1,0 +1,118 @@
+/* Rebind product roles at each surface. The controls bridge owns --un-color-*. */
+#app,
+#app [data-un-surface] {
+	--surface: var(--un-surface);
+	--ink: var(--un-text);
+	--ink-soft: var(--un-secondary);
+	--accent: var(--un-focus);
+	--accent-strong: var(--un-focus);
+	--line: color-mix(in srgb, var(--un-boundary) 45%, var(--surface));
+	--line-strong: var(--un-boundary);
+	--panel: color-mix(in srgb, var(--ink) 3%, var(--surface));
+	--panel-elevated: color-mix(in srgb, var(--ink) 5%, var(--surface));
+	--panel-subtle: color-mix(in srgb, var(--un-focus) 12%, var(--surface));
+	--shadow: 0 14px 40px -22px #120d2466;
+	--warn: #ffd892;
+	--danger: #ffadba;
+	--ok: #8ce6c9;
+	color: var(--ink);
+}
+
+#app[data-un-theme="midnight-sun"],
+#app [data-un-theme="lunar-eclipse"] [data-un-surface="moon"],
+#app[data-un-theme="lunar-eclipse"] [data-un-surface="moon"] {
+	--warn: #804208;
+	--danger: #992345;
+	--ok: #146049;
+}
+
+#app {
+	background: radial-gradient(ellipse at top left, var(--panel-subtle), var(--surface) 70%);
+}
+
+#app .side-rail button.active {
+	background: var(--panel-subtle);
+	box-shadow: inset 4px 0 var(--un-focus);
+	border-color: var(--un-boundary);
+}
+#app[data-un-theme="lunar-eclipse"] .side-rail button.active,
+#app[data-un-theme="lunar-eclipse"] .guide {
+	background: var(--surface);
+}
+
+#app .row.compact[data-un-surface] {
+	background: var(--surface);
+	border-radius: 10px;
+	padding: 6px;
+	width: fit-content;
+}
+
+#app .theme-switch button,
+#app .settings-card .un-segmented button {
+	padding-inline: 9px;
+	white-space: nowrap;
+}
+
+#app .appearance-warning {
+	grid-column: 1 / -1;
+	color: var(--danger);
+	font-size: 13px;
+}
+
+#app .side-rail button:focus-visible {
+	outline: 2px solid var(--un-focus);
+	outline-offset: 2px;
+	box-shadow: 0 0 0 2px var(--surface);
+}
+
+.appearance-card {
+	container-type: inline-size;
+}
+@container (max-width: 430px) {
+	#app .appearance-card .un-segmented {
+		display: grid;
+		width: 100%;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+	#app .appearance-card .un-segmented button {
+		padding-inline: 3px;
+		white-space: normal;
+	}
+}
+@container (max-width: 390px) {
+	.appearance-card button svg {
+		display: none;
+	}
+}
+@media (max-width: 1220px) {
+	#app .theme-switch button svg {
+		display: none;
+	}
+}
+@media (max-width: 660px) {
+	#app .theme-switch {
+		display: grid;
+		grid-template-columns: repeat(3, 1fr);
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.axis-card.axis-inactive,
+	.axis-card.axis-active {
+		transition: none;
+	}
+}
+@media (forced-colors: active) {
+	#app .side-rail button.active strong {
+		text-decoration: underline 2px;
+	}
+}
+
+.status-strip {
+	flex-wrap: wrap;
+	column-gap: 10px;
+	row-gap: 2px;
+}
+.status-strip span {
+	max-width: 100%;
+	flex: none;
+}

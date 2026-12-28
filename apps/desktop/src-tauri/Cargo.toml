@@ -1,6 +1,6 @@
 [package]
 name = "unvet-desktop"
-version = "2.1.0"
+version = "2.2.0-rc.1"
 description = "UNVET desktop control UI"
 authors = ["UNVET Contributors"]
 license = "MIT"
@@ -18,6 +18,7 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2.5.6", features = [] }
 
 [dependencies]
+un-packagemanager = "=2.3.0"
 serde_json = "1.0"
 serde = { version = "1.0", features = ["derive"] }
 log = "0.4"
@@ -26,13 +27,20 @@ tauri-plugin-global-shortcut = "2"
 tauri-plugin-log = "2"
 un-i18n = { git = "https://github.com/usagi/un-common.git", branch = "main", package = "un-i18n" }
 rust-i18n = "4"
-un-motion-frame-zenoh.workspace = true
+unvet-application = { path = "../../../crates/application" }
 unvet-config = { path = "../../../crates/config" }
-unvet-core = { path = "../../../crates/core" }
-unvet-input-ifacialmocap = { path = "../../../crates/input-ifacialmocap" }
-unvet-input-unmf-z = { path = "../../../crates/input-unmf-z" }
-unvet-input-vmc-osc = { path = "../../../crates/input-vmc-osc" }
-unvet-output = { path = "../../../crates/output" }
 
 [target.'cfg(target_os = "windows")'.dependencies]
 winreg = "0.52"
+unuit-d2d = { version = "=2.0.0" }
+windows-sys = { version = "0.61.2", features = [
+ "Win32_Graphics_Gdi", "Win32_System_Threading", "Win32_UI_HiDpi", "Win32_UI_WindowsAndMessaging",
+] }
+
+[target.'cfg(windows)'.dev-dependencies]
+unvet-core = { path = "../../../crates/core" }
+windows-sys = { version = "0.61.2", features = ["Win32_Security", "Win32_System_StationsAndDesktops"] }
+
+[features]
+# UI acceptance build: no hardware, worker, registry or global shortcut registration.
+isolated-ui = []

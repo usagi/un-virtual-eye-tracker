@@ -141,7 +141,11 @@ impl TrackingFrameStabilizer {
   };
 
   // Safety valve: never hold longer than max_hold_frames in a row.
-  if self.hold_count >= self.max_hold_frames {
+  if self.hold_count >= self.max_hold_frames
+   || !frame.active
+   || last.parts.missing_head != frame.parts.missing_head
+   || last.parts.missing_eyes != frame.parts.missing_eyes
+  {
    self.last_good = Some(frame);
    self.hold_count = 0;
    return frame;
@@ -276,6 +280,8 @@ mod stabilizer_tests {
 
  fn make_frame(eye_yaw: f32, eye_pitch: f32, head_yaw: f32, head_pitch: f32) -> TrackingFrame {
   TrackingFrame {
+   parts: Default::default(),
+   eye_pitch_up_positive: false,
    timestamp_ms: 0,
    head_yaw_deg: head_yaw,
    head_pitch_deg: head_pitch,

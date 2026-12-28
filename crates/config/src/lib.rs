@@ -3,6 +3,13 @@ use std::{fs, path::Path};
 use serde::{Deserialize, Serialize};
 use unvet_core::{AppError, AppResult, calibration::CalibrationOffsets};
 
+mod blend;
+mod driving;
+mod neutral_capture;
+pub use blend::{Blend, BlendReading};
+pub use driving::{Driving, DrivingPhase, ViewMapper};
+pub use neutral_capture::NeutralCapture;
+
 pub const CURRENT_CONFIG_VERSION: u16 = 2;
 
 fn missing_config_version() -> u16 {
@@ -166,6 +173,8 @@ impl InputConfig {
    .as_deref()
    .map(str::trim)
    .filter(|value| !value.is_empty())
+   // Old same-machine TCP becomes local IPC. Preserve the original document.
+   .filter(|value| !value.parse::<std::net::SocketAddr>().is_ok_and(|a| a.ip().is_loopback() && a.port() != 0))
    .map(str::to_owned)
  }
 }
@@ -266,6 +275,8 @@ pub struct MappingConfig {
  pub invert_output_yaw: bool,
  pub invert_output_pitch: bool,
  pub response_curve_preset: MappingCurvePreset,
+ #[serde(skip_serializing_if = "Option::is_none")]
+ pub independent_blend: Option<Blend>,
  pub head_eye_blend_preset: MappingBlendPreset,
  pub eye_head_mix_yaw: f32,
  pub eye_head_mix_pitch: f32,
@@ -302,6 +313,7 @@ impl Default for MappingConfig {
    invert_output_yaw: false,
    invert_output_pitch: false,
    response_curve_preset: MappingCurvePreset::default(),
+   independent_blend: None,
    head_eye_blend_preset: MappingBlendPreset::default(),
    eye_head_mix_yaw: 0.7,
    eye_head_mix_pitch: 0.4,
@@ -356,8 +368,13 @@ pub struct RuntimeConfig {
  pub persist_session_settings: bool,
  pub hotkey_toggle: String,
  pub hotkey_recalibrate: String,
+ #[serde(skip_serializing_if = "String::is_empty")]
+ pub hotkey_undo_center: String,
  pub clutch_hotkey_mode: ClutchHotkeyMode,
- pub theme_mode: String,
+ #[serde(skip_serializing_if = "Option::is_none")]
+ pub theme_mode: Option<String>,
+ #[serde(skip_serializing_if = "Option::is_none")]
+ pub ui_richness: Option<String>,
  pub locale: String,
 }
 
@@ -368,8 +385,10 @@ impl Default for RuntimeConfig {
    persist_session_settings: true,
    hotkey_toggle: "Ctrl+Shift+F12".to_owned(),
    hotkey_recalibrate: "Ctrl+Shift+R".to_owned(),
+   hotkey_undo_center: String::new(),
    clutch_hotkey_mode: ClutchHotkeyMode::default(),
-   theme_mode: "system".to_owned(),
+   theme_mode: None,
+   ui_richness: None,
    locale: String::new(),
   }
  }
@@ -517,7 +536,13 @@ impl AppConfig {
  }
 
  pub fn from_toml(raw: &str) -> AppResult<Self> {
-  toml::from_str(raw).map_err(|err| AppError::Config(format!("failed to parse config: {err}")))
+  let config: Self = toml::from_str(raw).map_err(|err| AppError::Config(format!("failed to parse config: {err}")))?;
+  for mapping in [&config.mapping, &config.mapping_profiles.ets2, &config.mapping_profiles.ats] {
+   if !mapping.blend().valid() {
+    return Err(AppError::Config("Invalid head/eye gains or driving parameters".into()));
+   }
+  }
+  Ok(config)
  }
 
  pub fn save_to_path(&self, path: &Path) -> AppResult<()> {
@@ -534,6 +559,14 @@ impl AppConfig {
   Ok(())
  }
 
+ pub fn effective_mapping_mut(&mut self) -> &mut MappingConfig {
+  match self.mapping_profiles.active {
+   MappingProfile::Global => &mut self.mapping,
+   MappingProfile::Ets2 => &mut self.mapping_profiles.ets2,
+   MappingProfile::Ats => &mut self.mapping_profiles.ats,
+  }
+ }
+
  pub fn effective_mapping(&self) -> MappingConfig {
   match self.mapping_profiles.mapping_for(self.mapping_profiles.active) {
    Some(profile_mapping) => profile_mapping.clone(),
@@ -548,6 +581,17 @@ mod tests {
  use unvet_core::calibration::CalibrationOffsets;
 
  #[test]
+ fn legacy_theme_roundtrip_preserves_absence_and_unknown_values() {
+  for value in [None, Some("system"), Some("dark"), Some("light"), Some(""), Some("future")] {
+   let mut config = AppConfig::default();
+   config.runtime.theme_mode = value.map(str::to_owned);
+   let source = toml::to_string_pretty(&config).unwrap();
+   assert_eq!(source.contains("theme_mode ="), value.is_some());
+   assert_eq!(AppConfig::from_toml(&source).unwrap().runtime.theme_mode.as_deref(), value);
+  }
+ }
+
+ #[test]
  fn default_config_roundtrip() {
   let source = toml::to_string_pretty(&AppConfig::default()).expect("serialize default config");
   let parsed = AppConfig::from_toml(&source).expect("parse serialized config");
@@ -559,6 +603,11 @@ mod tests {
  fn unmf_z_connect_is_optional_and_normalized() {
   let mut input = InputConfig::default();
   assert_eq!(input.input_unmf_z_connect(), None);
+  for address in ["127.0.0.1:47447", "[::1]:47447"] {
+   input.unmf_z_connect = Some(address.to_owned());
+   assert_eq!(input.input_unmf_z_connect(), None);
+   assert_eq!(input.unmf_z_connect.as_deref(), Some(address));
+  }
   input.unmf_z_connect = Some(" 192.168.1.20:47447 ".to_owned());
   assert_eq!(input.input_unmf_z_connect().as_deref(), Some("192.168.1.20:47447"));
  }

@@ -1,13 +1,73 @@
-name: Release Package
+name: Release Package (native preflight only)
 
 on:
   workflow_dispatch:
+    inputs:
+      package:
+        type: choice
+        options: [native, web]
+        default: native
+        required: true
+      unpm_run:
+        description: Run ID with the approved unvet-unpm-input artifact (native only)
+        type: string
   push:
     tags:
-      - v*
+      - '[0-9]*.[0-9]*.[0-9]*'
+
+permissions:
+  contents: read
+  actions: read
 
 jobs:
+  native:
+    name: Native public preflight (official ZIP built offline)
+    if: github.event_name == 'push' || inputs.package == 'native'
+    runs-on: windows-latest
+    env:
+      UNPM_RUN: ${{ inputs.unpm_run || vars.UNVET_UNPM_RUN }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate optional manager run
+        shell: pwsh
+        run: |
+          if ($env:UNPM_RUN -and $env:UNPM_RUN -notmatch '^[1-9][0-9]*$') { throw 'Set UNVET_UNPM_RUN or unpm_run' }
+      - uses: actions/download-artifact@v4
+        if: env.UNPM_RUN != ''
+        with:
+          name: unvet-unpm-input
+          path: target/unpm-input
+          github-token: ${{ github.token }}
+          run-id: ${{ env.UNPM_RUN }}
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify pinned public manager when no artifact was selected
+        if: env.UNPM_RUN == ''
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $zip = 'un-packagemanager-2.10.0-windows-x86_64.zip'
+          gh release download 2.10.0 --repo usagi/un-packagemanager --pattern $zip --dir target/source
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -B -X utf8 apps/native/release_check.py --prepare "target/source/$zip" --destination target/unpm-input
+      - name: Verify manager inputs and public source contracts
+        run: python -B -X utf8 apps/native/test_release_check.py PublicTests InputTests
+      - name: Validate supplied manager and exact registry dependencies
+        run: python -B -X utf8 apps/native/ci/preflight.py target/unpm-input
+      - name: Check catalog, release media and tagged links
+        run: python -B -X utf8 apps/native/ci/release_media.py > target/github-release.md
+      - name: Test public native host
+        run: python -B -X utf8 apps/native/ci/public.py
+      - name: Record revision for independent offline approval
+        shell: pwsh
+        run: |
+          "Public checks only. No ZIP built. Revision $env:GITHUB_SHA" | Add-Content $env:GITHUB_STEP_SUMMARY
+
   package:
+    if: github.event_name == 'workflow_dispatch' && inputs.package == 'web'
     name: Build Windows Package
     runs-on: windows-latest
 
@@ -29,8 +89,17 @@ jobs:
         working-directory: apps/desktop
         run: npm ci
 
+      - name: Install release license scanner
+        run: cargo install extrude-licenses --version '=2.2.0' --locked
+
+      - name: Prepare Cargo metadata for offline scanning
+        run: cargo fetch --target x86_64-pc-windows-msvc
+
+      - name: Collect product notices
+        run: python -X utf8 xtask/notices.py extrude-licenses target-notices.md
+
       - name: Build release package
-        run: cargo xtask make-release-package
+        run: cargo run --locked -p xtask -- make-release-package --product-notices target-notices.md
 
       - name: Upload release zip
         uses: actions/upload-artifact@v4

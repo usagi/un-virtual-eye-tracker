@@ -1,0 +1,11 @@
+[package]
+name = "unvet-link"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+[dependencies]
+un-motion-frame-link = { version = "=0.1.0" }
+glam = "0.27"
+unvet-core = { path = "../../crates/core" }
+unvet-config = { path = "../../crates/config" }

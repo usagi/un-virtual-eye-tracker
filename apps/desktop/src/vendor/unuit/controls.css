@@ -1,0 +1,151 @@
+/* Load after unuit.css. Unlayered application styles take precedence. */
+@layer unuit {
+  .un-panel {
+    box-sizing: border-box;
+    min-inline-size: 0;
+    padding: var(--un-padding);
+    border: 1px solid var(--un-color-outline);
+    border-radius: var(--un-panel-radius);
+    background: var(--un-color-panel);
+    color: var(--un-color-text);
+  }
+
+  :is(.un-button, .un-field, .un-segmented > button) {
+    box-sizing: border-box;
+    min-inline-size: 0;
+    min-block-size: var(--un-button-height);
+    padding: 0.35em 0.75em;
+    border: 1px solid var(--un-color-border);
+    border-radius: var(--un-button-radius);
+    color: var(--un-color-text);
+    font: inherit;
+  }
+
+  :is(.un-button, .un-segmented > button) {
+    background: var(--un-color-raised);
+  }
+
+  .un-field {
+    inline-size: 100%;
+    background: var(--un-color-field);
+  }
+
+  .un-field::placeholder {
+    color: var(--un-color-muted);
+    opacity: 1;
+  }
+
+  .un-segmented {
+    display: inline-flex;
+    max-inline-size: 100%;
+    border: 1px solid var(--un-color-border);
+    border-radius: var(--un-button-radius);
+  }
+
+  .un-segmented > button {
+    flex: 1 1 auto;
+    border: 0;
+    border-radius: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .un-segmented > button:first-child {
+    border-start-start-radius: inherit;
+    border-end-start-radius: inherit;
+  }
+
+  .un-segmented > button:last-child {
+    border-start-end-radius: inherit;
+    border-end-end-radius: inherit;
+  }
+
+  .un-segmented > button + button {
+    border-inline-start: 1px solid var(--un-color-border);
+  }
+
+  :is(.un-button, .un-segmented > button, .un-switch, .un-range):enabled {
+    cursor: pointer;
+  }
+
+  :is(.un-button, .un-segmented > button):enabled:hover {
+    background: var(--un-color-hover);
+  }
+
+  :is(.un-button.un-primary, .un-segmented > button:is(.active, [aria-pressed="true"])) {
+    background: var(--un-color-accent);
+    color: var(--un-color-on-accent);
+  }
+
+  :is(.un-button.un-primary, .un-segmented > button:is(.active, [aria-pressed="true"])):enabled:hover {
+    background: var(--un-color-accent-hover);
+  }
+
+  :is(.un-button, .un-segmented > button, .un-field):disabled {
+    background: var(--un-color-disabled);
+    color: var(--un-color-on-disabled);
+  }
+
+  .un-range {
+    max-inline-size: 100%;
+    accent-color: var(--un-color-accent);
+  }
+
+  .un-switch {
+    box-sizing: border-box;
+    flex: none;
+    margin: 0;
+    accent-color: var(--un-color-accent);
+  }
+
+  @media (forced-colors: none) {
+    .un-switch {
+      appearance: none;
+      display: inline-grid;
+      inline-size: 36px;
+      block-size: 20px;
+      padding: 2px;
+      border: 1px solid var(--un-color-border);
+      border-radius: 999px;
+      background: var(--un-color-field);
+      color: var(--un-color-muted);
+    }
+
+    .un-switch::before {
+      content: "";
+      inline-size: 14px;
+      block-size: 14px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    .un-switch:checked {
+      background: var(--un-color-accent);
+      color: var(--un-color-on-accent);
+    }
+
+    .un-switch:checked::before {
+      justify-self: end;
+    }
+
+    .un-switch:disabled {
+      opacity: 0.55;
+    }
+  }
+
+  :is(.un-button, .un-field, .un-switch, .un-range, .un-segmented > button):focus-visible {
+    outline: 2px solid var(--un-color-focus);
+    outline-offset: 2px;
+    z-index: 1;
+  }
+
+  .un-segmented > button:focus-visible {
+    outline-offset: -3px;
+    outline-color: currentColor;
+  }
+
+  @media (forced-colors: active) {
+    .un-segmented > button:is(.active, [aria-pressed="true"]) {
+      text-decoration: underline;
+    }
+  }
+}

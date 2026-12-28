@@ -1,0 +1,50 @@
+[workspace]
+
+[package]
+name = "unvet-native"
+version = "2.2.0-beta.1"
+license = "MIT"
+edition = "2024"
+publish = false
+
+[[bin]]
+name = "unvet"
+path = "src/main.rs"
+
+[dependencies]
+un-artdesign-theme = "=0.4.0"
+un-packagemanager = "=2.3.0"
+unuit = { version = "=2.1.0", features = ["widgets", "input", "layout"] }
+unuit-canvas = { version = "=3.1.0", features = ["expressive"] }
+unuit-text = { version = "=2.1.0", features = ["ellipsis", "kinsoku"] }
+unuit-ui = { version = "=4.2.0", features = ["forms", "clipboard", "i18n", "routing", "expressive"] }
+unvet-application = { path = "../../crates/application" }
+unvet-config = { path = "../../crates/config" }
+
+unvet-output = { path = "../../crates/output" }
+unvet-output-ets2 = { path = "../../crates/output-ets2" }
+winit = { version = "0.30.13", default-features = false, features = ["rwh_06","wayland","wayland-dlopen","x11"] }
+softbuffer = { version = "0.4.8", default-features = false, features = ["wayland","wayland-dlopen","x11","x11-dlopen"] }
+toml_edit = { version = "0.22", features = ["serde"] }
+sys-locale = "0.3"
+[dev-dependencies]
+serde_json = "1"
+unvet-core = { path = "../../crates/core" }
+png = "0.17"
+rosc = "0.11"
+windows-sys = { version = "0.61.2", features = ["Win32_System_Memory","Win32_Foundation","Win32_System_StationsAndDesktops","Win32_Security"] }
+un-motion-frame = { version = "=2.0.0" }
+un-motion-frame-zenoh = { version = "=2.0.0", features = ["local-pipe"] }
+
+# Interactive lab runs use the debug cache, including the software pixel path.
+[target.'cfg(windows)'.dependencies]
+winreg = "0.52"
+log = "0.4"
+unuit-d2d = { version = "=2.0.0" }
+windows-sys = { version="0.61.2", features=["Win32_UI_Shell","Win32_UI_Input_KeyboardAndMouse","Win32_Graphics_Gdi","Win32_System_Threading","Win32_UI_HiDpi","Win32_UI_WindowsAndMessaging"] }
+
+
+[profile.dev.package.unuit-canvas]
+opt-level = 2
+[profile.dev.package.unvet-native]
+opt-level = 1

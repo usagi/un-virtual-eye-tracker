@@ -1,0 +1,20 @@
+[package]
+name = "unuit"
+version = "0.1.0-alpha.1"
+edition = "2024"
+license = "MIT"
+description = "U.N. User Interface Toolkit — portable layout and interaction primitives"
+publish = false
+
+[features]
+default = []
+layout = []
+input = []
+theme = []
+widgets = ["theme"]
+motion = []
+
+
+[[example]]
+name="package_list"
+required-features=["layout","input"]

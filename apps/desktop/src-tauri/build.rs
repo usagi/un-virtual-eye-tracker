@@ -2,6 +2,7 @@ use std::{env, fs, io, path::PathBuf, process::Command, thread, time::Duration};
 
 fn main() {
  println!("cargo:rerun-if-env-changed=UNVET_SKIP_FRONTEND_BUILD");
+ println!("cargo:rerun-if-env-changed=VITE_UNVET_VERSION");
  println!("cargo:rerun-if-changed=../src");
  println!("cargo:rerun-if-changed=../index.html");
  println!("cargo:rerun-if-changed=../package.json");

@@ -1,0 +1,57 @@
+name: Prepare UNPM input
+on:
+  workflow_dispatch:
+    inputs:
+      repository:
+        description: Approved public UNPM owner/repository
+        default: usagi/un-packagemanager
+        required: true
+        type: string
+      tag:
+        description: Approved UNPM release tag
+        default: 2.10.0
+        required: true
+        type: string
+      asset:
+        description: Exact Windows x64 ZIP filename
+        default: un-packagemanager-2.10.0-windows-x86_64.zip
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Retrieve the explicitly selected release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_REPO: ${{ inputs.repository }}
+          SOURCE_TAG: ${{ inputs.tag }}
+          ASSET_NAME: ${{ inputs.asset }}
+        run: |
+          $pin = Get-Content apps/native/unpm.json -Raw | ConvertFrom-Json
+          if ($env:SOURCE_REPO -notmatch '^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$' -or
+              $env:ASSET_NAME -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]*[.]zip$' -or
+              $env:SOURCE_TAG -cnotin @($pin.version, "v$($pin.version)")) { throw 'Unexpected UNPM source' }
+          gh release download $env:SOURCE_TAG --repo $env:SOURCE_REPO --pattern $env:ASSET_NAME --dir target/source
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Verify ZIP, executable and notices against the three pinned hashes
+        shell: pwsh
+        env:
+          ASSET_NAME: ${{ inputs.asset }}
+        run: python -B -X utf8 apps/native/release_check.py --prepare "target/source/$env:ASSET_NAME" --destination target/unpm-input
+      - uses: actions/upload-artifact@v4
+        with:
+          name: unvet-unpm-input
+          path: target/unpm-input/
+          if-no-files-found: error

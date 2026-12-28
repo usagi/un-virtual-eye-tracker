@@ -1,6 +1,7 @@
 pub mod calibration;
 pub mod error;
 pub mod filter;
+pub mod installation;
 pub mod logging;
 pub mod mapping;
 pub mod model;

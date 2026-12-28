@@ -2,6 +2,12 @@
 
 このディレクトリの文書は「現在の正本」と「履歴/アーカイブ」に分けて管理します。
 
+## UNVET 2.2.0
+
+- [ドライビングモードと視点の調整](releases/2.2.0/README.md)
+- [2.1.0 からの設定引き継ぎと復旧](migration-2.2.md)
+- [English guide](../README.en.md)
+
 ## Current Truth
 
 - [architecture.md](architecture.md): 現在の実装アーキテクチャ

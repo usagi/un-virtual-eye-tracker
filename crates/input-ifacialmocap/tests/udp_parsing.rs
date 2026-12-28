@@ -48,6 +48,7 @@ fn udp_receiver_continues_after_broken_frame() {
 
  let options = ReceiverOptions {
   host: "127.0.0.1".to_owned(),
+  bind_host: "127.0.0.1".to_owned(),
   udp_port,
   ..ReceiverOptions::default()
  };
@@ -89,10 +90,11 @@ fn udp_receiver_continues_after_broken_frame() {
 #[test]
 fn udp_receiver_connects_when_preferred_bind_port_is_in_use() {
  let udp_port = acquire_free_port();
- let _port_holder = UdpSocket::bind(format!("0.0.0.0:{udp_port}")).expect("reserve UDP port");
+ let _port_holder = UdpSocket::bind(format!("127.0.0.1:{udp_port}")).expect("reserve UDP port");
 
  let options = ReceiverOptions {
   host: "127.0.0.1".to_owned(),
+  bind_host: "127.0.0.1".to_owned(),
   udp_port,
   ..ReceiverOptions::default()
  };

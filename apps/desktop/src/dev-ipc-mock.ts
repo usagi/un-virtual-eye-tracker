@@ -1,3 +1,4 @@
+import { defaultBlend, type Blend } from "./lib/runtime";
 import { mockIPC } from "@tauri-apps/api/mocks";
 import enLocaleToml from "../src-tauri/locales/en-US.toml?raw";
 import jaLocaleToml from "../src-tauri/locales/ja-JP.toml?raw";
@@ -13,11 +14,13 @@ const localeBundles: Record<string, LocaleBundle> = {
 };
 
 let appSettings = {
-	themeMode: "system",
+	themeMode: null as string | null,
 	locale: "",
 };
 
 const runtimeSnapshot = {
+	blend: defaultBlend,
+	blendReading: null,
 	inputConnected: false,
 	outputEnabled: false,
 	outputClutchEngaged: false,
@@ -82,6 +85,8 @@ export function installDevIpcMock(): void {
 	mockIPC((cmd, payload) => {
 		const args = (payload ?? {}) as Record<string, unknown>;
 		switch (cmd) {
+			case "package_manager":
+				return false;
 			case "i18n_available_locales":
 				return Object.keys(localeBundles);
 			case "i18n_get_svelte_bundle": {
@@ -90,6 +95,13 @@ export function installDevIpcMock(): void {
 			}
 			case "i18n_resolve_default_locale":
 				return "ja-JP";
+			case "set_blend":
+				runtimeSnapshot.blend = args.blend as Blend;
+				return;
+			case "guide_action":
+				// Leaving the guide cancels any pending measurement. The preview has no live input.
+				if (args.action === "cancel") return;
+				throw new Error("dev IPC mock: calibration requires native input");
 			case "get_runtime_snapshot":
 				return {
 					...runtimeSnapshot,
@@ -129,7 +141,7 @@ function parseFlatTomlMessages(text: string): Record<string, string> {
 			section = sectionMatch[1] ?? "";
 			continue;
 		}
-		const pairMatch = line.match(/^([A-Za-z0-9_]+)\s*=\s*("(?:\\.|[^"\\])*")\s*$/);
+		const pairMatch = line.match(/^([A-Za-z0-9_-]+)\s*=\s*("(?:\\.|[^"\\])*")\s*$/);
 		if (!pairMatch) {
 			continue;
 		}

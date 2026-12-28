@@ -26,6 +26,7 @@ const JSON_VERSION_FILES: &[&str] = &[
 ];
 const LOCK_FILES: &[&str] = &["Cargo.lock", "apps/desktop/src-tauri/Cargo.lock"];
 const LOCAL_LOCK_PACKAGE_NAMES: &[&str] = &[
+ "unvet-application",
  "unvet-cli",
  "unvet-config",
  "unvet-core",

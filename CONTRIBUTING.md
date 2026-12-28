@@ -39,11 +39,17 @@ cd apps/desktop
 npm run check
 ```
 
-Optional package validation:
+Windows release package validation (Python 3.11+, after npm ci in apps/desktop).
+Use a fresh notices path and review any missing texts. The output directory must exist.
+For a package with the manager, see [vendor/UNPM.md](vendor/UNPM.md).
 
 ```powershell
 cd ..\..
-cargo xtask make-release-package
+cargo install extrude-licenses --version '=2.2.0' --locked
+cargo fetch --target x86_64-pc-windows-msvc
+New-Item -ItemType Directory -Force target | Out-Null
+python -X utf8 xtask/notices.py extrude-licenses target/product-notices.md
+cargo xtask make-release-package --product-notices target/product-notices.md
 ```
 
 ## Pull Request Checklist

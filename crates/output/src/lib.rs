@@ -111,7 +111,7 @@ impl OutputBackendLayer {
   }
 
   let _ = self.find_backend_index(next_backend)?;
-  if self.enabled {
+  if self.enabled && self.send_gate_open {
    self.deactivate_backend(self.active_backend)?;
    self.send_gate_open = false;
   }
@@ -126,7 +126,8 @@ impl OutputBackendLayer {
    return Ok(());
   }
 
-  if self.enabled && !enabled {
+  // Only a backend which actually received a frame needs a neutral flush.
+  if self.enabled && !enabled && self.send_gate_open {
    self.deactivate_backend(self.active_backend)?;
    self.send_gate_open = false;
   }

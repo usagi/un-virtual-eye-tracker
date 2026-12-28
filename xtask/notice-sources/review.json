@@ -1,0 +1,203 @@
+{
+  "scope": "UNVET Windows x86_64 binary",
+  "standards": {
+    "Apache-2.0": {
+      "origin": "https://www.apache.org/licenses/LICENSE-2.0.txt",
+      "document": {
+        "file": "Apache-2.0.txt",
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      }
+    }
+  },
+  "packages": [
+    {
+      "package": "keyed-set@1.1.0",
+      "declared": "EPL-2.0 OR Apache-2.0",
+      "integrity": "89d255a6b6ecd77bb93ce91de984d7039bff7503f500eb4851a1269732f22baf",
+      "source": "https://github.com/p-avital/keyed-set-rs/tree/c772b810d475679607014d2cf16d3236975f5221",
+      "locked_source": "registry+https://github.com/rust-lang/crates.io-index",
+      "decision": "approved",
+      "reviewer": "Dr.USAGI",
+      "reason": "2026-12-20: Apache-2.0 selected for the unmodified upstream package, including possible generated or inlined portions.",
+      "selected": [
+        "Apache-2.0"
+      ],
+      "authors": "Pierre Avital",
+      "attribution": {
+        "status": "not_found",
+        "evidence": "Archive and matching Git tree checked for NOTICE and attribution headers."
+      }
+    },
+    {
+      "package": "token-cell@2.1.1",
+      "declared": "EPL-2.0 OR Apache-2.0",
+      "integrity": "fb48920ae769b58126c8c93269805011c793201f95fde28b479b81a9a531bbde",
+      "source": "https://github.com/p-avital/token-cell-rs/tree/01b68e80e1d01c8a9613995dcf0381caae08a095",
+      "locked_source": "registry+https://github.com/rust-lang/crates.io-index",
+      "decision": "approved",
+      "reviewer": "Dr.USAGI",
+      "reason": "2026-12-20: Apache-2.0 selected for the unmodified upstream package, including possible generated or inlined portions.",
+      "selected": [
+        "Apache-2.0"
+      ],
+      "authors": "Pierre Avital",
+      "attribution": {
+        "status": "not_found",
+        "evidence": "Archive and matching Git tree checked for NOTICE and attribution headers."
+      }
+    },
+    {
+      "package": "validated_struct@2.2.0",
+      "declared": "EPL-2.0 OR Apache-2.0",
+      "integrity": "869a93e8a7286e339e1128630051d82babbcd75d585975af07b9f3327220e60e",
+      "source": "https://github.com/p-avital/validated-struct-rs/tree/9cd5eda2d2a90e84cf47f3e0cdfb21e1df9d6729",
+      "locked_source": "registry+https://github.com/rust-lang/crates.io-index",
+      "decision": "approved",
+      "reviewer": "Dr.USAGI",
+      "reason": "2026-12-20: Apache-2.0 selected for the unmodified upstream package, including possible generated or inlined portions.",
+      "selected": [
+        "Apache-2.0"
+      ],
+      "authors": "Pierre Avital",
+      "attribution": {
+        "status": "not_found",
+        "evidence": "Archive and matching Git tree checked for NOTICE and attribution headers."
+      }
+    },
+    {
+      "package": "validated_struct_macros@2.2.0",
+      "declared": "EPL-2.0 OR Apache-2.0",
+      "integrity": "8c44ce98e7227a04eeb4cf9c784109a5c9710e54849ceb4f09f8597247897f1e",
+      "source": "https://github.com/p-avital/validated-struct-macros-rs/tree/3eebb3c2e9147ac6c7c8cde987d89b22c9ab098a",
+      "locked_source": "registry+https://github.com/rust-lang/crates.io-index",
+      "decision": "approved",
+      "reviewer": "Dr.USAGI",
+      "reason": "2026-12-20: Apache-2.0 selected for the unmodified upstream package, including possible generated or inlined portions.",
+      "selected": [
+        "Apache-2.0"
+      ],
+      "authors": "Pierre Avital",
+      "attribution": {
+        "status": "not_found",
+        "evidence": "Archive and matching Git tree checked for NOTICE and attribution headers."
+      }
+    },
+    {
+      "package": "sha2-const-stable@0.1.0",
+      "declared": "MIT OR Apache-2.0",
+      "integrity": "5f179d4e11094a893b82fff208f74d448a7512f99f5a0acbd5c679b705f83ed9",
+      "source": "https://github.com/cavemanloverboy/sha2-const-stable/tree/ca853c8124b8bf648f0c4fca121416402434951b",
+      "locked_source": "registry+https://github.com/rust-lang/crates.io-index",
+      "decision": "approved",
+      "reviewer": "Dr.USAGI",
+      "reason": "2026-12-20: Apache-2.0 selected for the unmodified upstream package, including possible generated or inlined portions.",
+      "selected": [
+        "Apache-2.0"
+      ],
+      "authors": "Cavey Cool, Magnetar Fields (adapted from sha2-const by Saleem Rashid, https://github.com/saleemrashid/sha2-const)",
+      "attribution": {
+        "status": "not_found",
+        "evidence": "Archive and matching Git tree checked for NOTICE and attribution headers. LICENSE.md is empty. The upstream sha2-const 0.1.2 manifest also declares MIT OR Apache-2.0."
+      }
+    },
+    {
+      "package": "convert_case@0.4.0",
+      "declared": "MIT",
+      "integrity": "6245d59a3e82a7fc217c5828a6692dbc6dfb63a0c8c90495621f7b9d79704a0e",
+      "source": "https://static.crates.io/crates/convert_case/convert_case-0.4.0.crate",
+      "locked_source": "registry+https://github.com/rust-lang/crates.io-index",
+      "decision": "not_distributed",
+      "reviewer": "Codex (UNPM distribution review)",
+      "reason": "Used by derive_more proc macro for case conversion. Absent from cargo tree -e normal,no-proc-macro for unvet-desktop and unvet-cli on x86_64-pc-windows-msvc. No matching object or public crate symbol in seven GUID/age-matched PDBs. Negative evidence is limited to this build.",
+      "selected": [],
+      "authors": "David Purdum",
+      "attribution": {
+        "status": "unchecked"
+      }
+    },
+    {
+      "package": "fxhash@0.2.1",
+      "declared": "Apache-2.0/MIT",
+      "integrity": "c31b6d751ae2c7f11320402d34e41349dd1016f8d5d45e48c4312bc8625af50c",
+      "source": "https://static.crates.io/crates/fxhash/fxhash-0.2.1.crate",
+      "locked_source": "registry+https://github.com/rust-lang/crates.io-index",
+      "decision": "not_distributed",
+      "reviewer": "Codex (UNPM distribution review)",
+      "reason": "selectors via kuchikiki and tauri-utils in tauri-macros. lib.rs credits the Rust Project Developers (2015). Absent from cargo tree -e normal,no-proc-macro for unvet-desktop and unvet-cli on x86_64-pc-windows-msvc. No matching object or public crate symbol in seven GUID/age-matched PDBs. Negative evidence is limited to this build.",
+      "selected": [],
+      "authors": "cbreeden",
+      "attribution": {
+        "status": "unchecked"
+      }
+    },
+    {
+      "package": "mac@0.1.1",
+      "declared": "MIT/Apache-2.0",
+      "integrity": "c41e0c4fef86961ac6d6f8a82609f55f31b05e4fce149ac5710e439df7619ba4",
+      "source": "https://static.crates.io/crates/mac/mac-0.1.1.crate",
+      "locked_source": "registry+https://github.com/rust-lang/crates.io-index",
+      "decision": "not_distributed",
+      "reviewer": "Codex (UNPM distribution review)",
+      "reason": "futf via tendril and markup5ever in the Tauri proc-macro graph. Absent from cargo tree -e normal,no-proc-macro for unvet-desktop and unvet-cli on x86_64-pc-windows-msvc. No matching object or public crate symbol in seven GUID/age-matched PDBs. Negative evidence is limited to this build.",
+      "selected": [],
+      "authors": "Jonathan Reem",
+      "attribution": {
+        "status": "unchecked"
+      }
+    },
+    {
+      "package": "seahash@4.1.0",
+      "declared": "MIT",
+      "integrity": "1c107b6f4780854c8b126e228ea8869f4d7b71260f962fefb57b996b8959ba6b",
+      "source": "https://static.crates.io/crates/seahash/seahash-4.1.0.crate",
+      "locked_source": "registry+https://github.com/rust-lang/crates.io-index",
+      "decision": "not_distributed",
+      "reviewer": "Codex (UNPM distribution review)",
+      "reason": "Metadata only. No normal edge for either target root, even including macros. Absent from cargo tree -e normal,no-proc-macro for unvet-desktop and unvet-cli on x86_64-pc-windows-msvc. No matching object or public crate symbol in seven GUID/age-matched PDBs. Negative evidence is limited to this build.",
+      "selected": [],
+      "authors": "ticki, Tom Almeida",
+      "attribution": {
+        "status": "unchecked"
+      }
+    },
+    {
+      "package": "is-reference@3.0.3",
+      "declared": "MIT",
+      "integrity": "sha512-ixkJoqQvAP88E6wLydLGGqCJsrFUnqoH6HnaczB8XmDH1oaWU+xxdptvikTgaEhtZ53Ky6YXiBuUI2WXLMCwjw==",
+      "source": "https://registry.npmjs.org/is-reference/-/is-reference-3.0.3.tgz",
+      "locked_source": "https://registry.npmjs.org/is-reference/-/is-reference-3.0.3.tgz",
+      "decision": "not_distributed",
+      "reviewer": "Codex (UNPM distribution review)",
+      "reason": "Svelte compiler reference analysis. Absent from all 177 Vite modules of the sole JS chunk, SHA256 ee8cc8e545ba7d24e04f94675678ace46dd7a668b3ff0c251de0decbbdc81386, matched to Brotli asset in unvet-desktop.exe.",
+      "selected": [],
+      "authors": "Rich Harris",
+      "attribution": {
+        "status": "unchecked"
+      }
+    },
+    {
+      "package": "locate-character@3.0.0",
+      "declared": "MIT",
+      "integrity": "sha512-SW13ws7BjaeJ6p7Q6CO2nchbYEc3X3J6WrmTTDto7yMPqVSZTUyY5Tjbid+Ab8gLnATtygYtiDIJGQRRn2ZOiA==",
+      "source": "https://registry.npmjs.org/locate-character/-/locate-character-3.0.0.tgz",
+      "locked_source": "https://registry.npmjs.org/locate-character/-/locate-character-3.0.0.tgz",
+      "decision": "not_distributed",
+      "reviewer": "Codex (UNPM distribution review)",
+      "reason": "Svelte compiler source location lookup. Absent from all 177 Vite modules of the sole JS chunk, SHA256 ee8cc8e545ba7d24e04f94675678ace46dd7a668b3ff0c251de0decbbdc81386, matched to Brotli asset in unvet-desktop.exe.",
+      "selected": [],
+      "authors": "Rich Harris",
+      "attribution": {
+        "status": "unchecked"
+      }
+    }
+  ],
+  "artifacts": {
+    "NPClient.dll": "44b11aeb19bece1726d066dee231d0ce68e97959555681a99386409e535576d2",
+    "NPClient64.dll": "644b1bcb9fc95887d57b8283a26048fa32b405236401056639236668f52fab47",
+    "TrackIR.exe": "02f8a2d729882297679d0a396773095fb62ff245ef519b24f6c353bbc716a5ed",
+    "unvet-cli.exe": "a62ce9c44adf425fd0f3f5a5a992cac979d2ddf14c5c235fd852767b4b4b27a7",
+    "unvet-desktop.exe": "c8a97dc2fc1bfd13ef853a1d7100834d6cf27a3b4e881ae9961dba8242ea45f4",
+    "unvet-uninstall-compatible-layers.exe": "3c4d290a3a592fbf41adc3ec0ffbfe566578e37c014b71cf966bf97aef1491fa",
+    "unvet_desktop_lib.dll": "0598a6d1fe1da957e840faf097d1e027ca6edabb2f03cc52a2602c96acf649e8"
+  }
+}

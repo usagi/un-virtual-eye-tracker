@@ -7,7 +7,7 @@ use std::{
   mpsc::{SyncSender, TrySendError, sync_channel},
  },
  thread::{self, JoinHandle},
- time::{Duration, SystemTime, UNIX_EPOCH},
+ time::{SystemTime, UNIX_EPOCH},
 };
 
 use glam::{EulerRot, Quat};
@@ -22,7 +22,29 @@ pub const VMC_OSC_DEFAULT_PORT: u16 = 39539;
 const RECEIVE_BUFFER_BYTES: usize = 64 * 1024;
 const DEFAULT_EYE_BLEND_MAX_ANGLE_DEG: f32 = 35.0;
 const PASSTHROUGH_QUEUE_CAPACITY: usize = 512;
-const SOCKET_READ_TIMEOUT_MS: u64 = 2;
+// On Windows a short SO_RCVTIMEO can race a datagram at the timeout
+// boundary. Time out only the readiness wait, never the receive itself.
+#[cfg(windows)]
+fn receive(socket: &UdpSocket, buf: &mut [u8]) -> std::io::Result<(usize, SocketAddr)> {
+ use std::os::windows::io::AsRawSocket;
+ use windows_sys::Win32::Networking::WinSock::{POLLRDNORM, SOCKET_ERROR, WSAGetLastError, WSAPOLLFD, WSAPoll};
+ let mut fd = WSAPOLLFD {
+  fd: socket.as_raw_socket() as _,
+  events: POLLRDNORM,
+  revents: 0,
+ };
+ // SAFETY: one writable descriptor, backed by the borrowed socket for the entire call.
+ match unsafe { WSAPoll(&mut fd, 1, 10) } {
+  SOCKET_ERROR => Err(std::io::Error::from_raw_os_error(unsafe { WSAGetLastError() })),
+  0 => Err(std::io::ErrorKind::WouldBlock.into()),
+  _ => socket.recv_from(buf),
+ }
+}
+
+#[cfg(not(windows))]
+fn receive(socket: &UdpSocket, buf: &mut [u8]) -> std::io::Result<(usize, SocketAddr)> {
+ socket.recv_from(buf)
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PassthroughMode {
@@ -168,7 +190,9 @@ impl PassthroughWorker {
   let handle = thread::Builder::new()
    .name("unvet-vmc-osc-passthrough".to_owned())
    .spawn(move || {
-    let socket = match UdpSocket::bind("0.0.0.0:0") {
+    // Forwarding inside this PC needs no socket that is open to the network.
+    let inside = targets.iter().all(|target| target.is_ipv4() && target.ip().is_loopback());
+    let socket = match UdpSocket::bind(if inside { "127.0.0.1:0" } else { "0.0.0.0:0" }) {
      Ok(socket) => socket,
      Err(error) => {
       if let Ok(mut guard) = thread_warning.lock() {
@@ -268,6 +292,10 @@ impl VmcOscReceiver {
  }
 
  pub fn connect(&mut self) -> AppResult<()> {
+  self.bind(std::net::Ipv4Addr::UNSPECIFIED)
+ }
+
+ pub fn bind(&mut self, address: std::net::Ipv4Addr) -> AppResult<()> {
   // Ensure stale sockets and worker threads are released before rebinding during reconnect.
   self.stop_reader_thread();
   self.socket = None;
@@ -276,14 +304,15 @@ impl VmcOscReceiver {
   }
   self.state = ConnectionState::Connecting;
 
-  let bind_address = format!("0.0.0.0:{}", self.options.udp_port);
+  let bind_address = format!("{address}:{}", self.options.udp_port);
   let socket = UdpSocket::bind(&bind_address).map_err(|error| {
    self.record_error(format!("failed to bind VMC/OSC UDP socket on {bind_address}: {error}"));
    AppError::from(error)
   })?;
 
-  socket.set_nonblocking(false)?;
-  socket.set_read_timeout(Some(Duration::from_millis(SOCKET_READ_TIMEOUT_MS)))?;
+  socket.set_nonblocking(cfg!(windows))?;
+  #[cfg(not(windows))]
+  socket.set_read_timeout(Some(std::time::Duration::from_millis(2)))?;
 
   let (passthrough_targets, passthrough_warnings) = compile_passthrough_targets(&self.options);
   self.passthrough_targets = passthrough_targets;
@@ -401,7 +430,7 @@ impl VmcOscReceiver {
     let mut receive_buffer = [0; RECEIVE_BUFFER_BYTES];
 
     while !stop_flag.load(Ordering::Relaxed) {
-     match socket.recv_from(&mut receive_buffer) {
+     match receive(&socket, &mut receive_buffer) {
       Ok((size, _source)) => {
        let timestamp_ms = now_millis();
        let payload = &receive_buffer[..size];
@@ -497,6 +526,12 @@ impl VmcOscReceiver {
   self.active = false;
   self.socket = None;
   self.stats.last_error = Some(message);
+ }
+}
+
+impl Drop for VmcOscReceiver {
+ fn drop(&mut self) {
+  self.disconnect();
  }
 }
 
@@ -957,7 +992,7 @@ mod tests {
    udp_port: port,
    ..ReceiverOptions::default()
   });
-  receiver.connect().expect("connect VMC receiver");
+  receiver.bind(std::net::Ipv4Addr::LOCALHOST).expect("connect VMC receiver");
 
   let sender = UdpSocket::bind("127.0.0.1:0").expect("bind sender UDP socket");
   let target = format!("127.0.0.1:{port}");
@@ -968,7 +1003,7 @@ mod tests {
   sender.send_to(&encoded, &target).expect("send valid OSC payload");
 
   let mut parsed = None;
-  for _ in 0..30 {
+  for _ in 0..600 {
    parsed = receiver.poll_frame();
    if parsed.is_some() {
     break;
@@ -991,7 +1026,7 @@ mod tests {
    udp_port: port,
    ..ReceiverOptions::default()
   });
-  receiver.connect().expect("connect VMC receiver");
+  receiver.bind(std::net::Ipv4Addr::LOCALHOST).expect("connect VMC receiver");
 
   let mut content = vec![bone_packet("Head", 7.0, -3.0, 1.0)];
   for index in 0..220 {
@@ -1020,7 +1055,7 @@ mod tests {
   sender.send_to(&payload, &target).expect("send large OSC payload");
 
   let mut parsed = None;
-  for _ in 0..40 {
+  for _ in 0..600 {
    parsed = receiver.poll_frame();
    if parsed.is_some() {
     break;
@@ -1048,7 +1083,7 @@ mod tests {
     mode: super::PassthroughMode::RawUdpForward,
    },
   });
-  receiver.connect().expect("connect VMC receiver");
+  receiver.bind(std::net::Ipv4Addr::LOCALHOST).expect("connect VMC receiver");
 
   let receiver_target = format!("127.0.0.1:{listen_port}");
   let sender = UdpSocket::bind("127.0.0.1:0").expect("bind sender UDP socket");
@@ -1066,7 +1101,7 @@ mod tests {
   let payload = rosc::encoder::encode(&valid_packet).expect("encode OSC payload");
   sender.send_to(&payload, receiver_target).expect("send packet to receiver");
 
-  for _ in 0..40 {
+  for _ in 0..600 {
    let _ = receiver.poll_frame();
    if receiver.stats().passthrough_packets_forwarded >= 2 {
     break;
@@ -1102,7 +1137,7 @@ mod tests {
     mode: super::PassthroughMode::RawUdpForward,
    },
   });
-  receiver.connect().expect("connect VMC receiver");
+  receiver.bind(std::net::Ipv4Addr::LOCALHOST).expect("connect VMC receiver");
 
   assert_eq!(receiver.stats().passthrough_targets_active, 1);
   assert!(
@@ -1113,4 +1148,34 @@ mod tests {
     .is_some_and(|message| message.contains("self-loop"))
   );
  }
+}
+
+#[cfg(all(test, windows))]
+#[test]
+fn quiet_periods_do_not_consume_the_next_packet() {
+ let rx = UdpSocket::bind("127.0.0.1:0").unwrap();
+ rx.set_nonblocking(true).unwrap();
+ let addr = rx.local_addr().unwrap();
+ let sender = thread::spawn(move || {
+  let tx = UdpSocket::bind("127.0.0.1:0").unwrap();
+  for seq in 0..128u32 {
+   thread::sleep(std::time::Duration::from_millis([4, 10, 16][seq as usize % 3]));
+   tx.send_to(&seq.to_le_bytes(), addr).unwrap();
+  }
+ });
+ let mut buf = [0; 4];
+ for expected in 0..128u32 {
+  let start = std::time::Instant::now();
+  loop {
+   match receive(&rx, &mut buf) {
+    Ok((4, _)) => {
+     assert_eq!(u32::from_le_bytes(buf), expected);
+     break;
+    },
+    Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => assert!(start.elapsed().as_secs() < 2),
+    other => panic!("unexpected receive result: {other:?}"),
+   }
+  }
+ }
+ sender.join().unwrap();
 }

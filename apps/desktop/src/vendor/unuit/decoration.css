@@ -1,0 +1,20 @@
+/* Optional surface treatments. Load after controls.css. */
+@layer unuit-decoration {
+  @media (forced-colors: none) {
+    .un-switch.un-glow:checked:enabled {
+      background-image: linear-gradient(90deg, var(--un-color-accent), var(--un-switch-end, var(--un-color-accent-hover)));
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--un-color-accent) 15%, transparent),
+                  0 0 10px color-mix(in srgb, var(--un-color-accent) 24%, transparent);
+    }
+
+    .un-button.un-gradient:enabled {
+      background-image: var(--un-button-gradient, linear-gradient(135deg,
+        color-mix(in srgb, var(--un-color-accent) 18%, transparent), transparent));
+    }
+
+    .un-button.un-primary.un-gradient:enabled {
+      background-image: var(--un-button-gradient, linear-gradient(135deg,
+        color-mix(in srgb, var(--un-color-accent-hover) 72%, transparent), transparent));
+    }
+  }
+}

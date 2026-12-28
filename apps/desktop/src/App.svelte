@@ -1,10 +1,19 @@
 ﻿<script lang="ts">
+	import { version as packageVersion } from "../package.json";
 	import { onMount } from "svelte";
 	import { _ } from "svelte-i18n";
 	import { setUiLocale } from "@usagi.network/un-i18n-svelte";
-	import { Activity, Filter, Gauge, Settings } from "@lucide/svelte";
+	import Guide from "./lib/Guide.svelte";
+	import {guideAction} from "./lib/runtime";
+	import DriveMeter from "./lib/DriveMeter.svelte";
+	import BlendPanel from "./lib/BlendPanel.svelte";
+	import { defaultBlend } from "./lib/runtime";
+	import { Eye, Activity, Filter, Gauge, Settings } from "@lucide/svelte";
 	import AppSettingsView from "./lib/AppSettingsView.svelte";
 	import InputOutputPanel from "./lib/InputOutputPanel.svelte";
+	import { readAppearance, saveAppearance } from "./lib/appearance";
+	import { watchScheme } from "./vendor/unuit/theme-system";
+	import { resolveDailyTheme, type Theme } from "./vendor/unuit/theme";
 	import ThemeModeSwitch from "./lib/ThemeModeSwitch.svelte";
 	import {
 		getAppSettings,
@@ -93,6 +102,8 @@
 	];
 
 	const EMPTY_SNAPSHOT: RuntimeSnapshot = {
+		blend: defaultBlend,
+		blendReading: null,
 		inputConnected: false,
 		outputEnabled: false,
 		outputClutchEngaged: true,
@@ -167,7 +178,7 @@
 		meta: boolean;
 		key: string | null;
 	};
-	type AppSection = "pose" | "runtime" | "filter" | "settings";
+	type AppSection = "blend" | "pose" | "runtime" | "filter" | "settings";
 
 	const APP_SECTIONS: Array<{
 		id: AppSection;
@@ -194,16 +205,22 @@
 			icon: Filter,
 		},
 		{
+			id: "blend",
+			labelKey: "blend.title",
+			summaryKey: "blend.summary",
+			icon: Eye,
+		},
+		{
 			id: "settings",
 			labelKey: "nav.settings",
 			summaryKey: "nav.settings_summary",
 			icon: Settings,
 		},
 	];
-	const APP_VERSION = "2.0.0";
+	const APP_VERSION = import.meta.env.VITE_UNVET_VERSION || packageVersion;
 
 	const DEFAULT_APP_SETTINGS: AppSettings = {
-		themeMode: "system",
+		themeMode: null,
 		locale: "",
 	};
 
@@ -234,8 +251,10 @@
 	let appSettings: AppSettings = { ...DEFAULT_APP_SETTINGS };
 	let appSettingsReady = false;
 	let availableLocales = ["ja-JP", "en-US"];
-	let systemThemePreference: "light" | "dark" = detectSystemTheme();
-	let effectiveTheme: "light" | "dark" = "dark";
+	// 1.1: unknown OS appearance keeps the last daily color in this window only.
+	let effectiveTheme: Theme = "annular-eclipse";
+	let stopScheme: (() => void) | undefined;
+	let appearance = readAppearance(null);
 	let logs: UiLogEntry[] = [];
 	let busy = true;
 	let migrationBusy = false;
@@ -302,30 +321,27 @@
 	let copyFeedbackTimer: number | undefined;
 	let liveSendChecked = false;
 
-	const confidencePercent = () => {
-		const confidence = snapshot.active && snapshot.confidence <= 0 ? 1 : snapshot.confidence;
-		return Math.round(confidence * 100);
-	};
-	const liveSendEnabled = () => snapshot.outputEnabled && snapshot.outputClutchEngaged;
+	$: confidencePercent = Math.round((snapshot.active && snapshot.confidence <= 0 ? 1 : snapshot.confidence) * 100);
+	$: liveSendEnabled = liveSendChecked && !snapshot.paused && snapshot.outputSendFilterAllowed;
 	$: liveSendChecked = snapshot.outputEnabled && snapshot.outputClutchEngaged;
-	$: effectiveTheme = appSettings.themeMode === "system" ? systemThemePreference : appSettings.themeMode;
-	$: if (typeof document !== "undefined") {
-		document.documentElement.dataset.theme = effectiveTheme;
-		document.documentElement.dataset.themeMode = appSettings.themeMode;
+	function followSystem(mode: ThemeMode) {
+		stopScheme?.();
+		stopScheme = undefined;
+		if (mode === "system") {
+			stopScheme = watchScheme((scheme) => {
+				effectiveTheme = resolveDailyTheme(mode, scheme, effectiveTheme);
+			});
+		} else {
+			effectiveTheme = mode;
+		}
 	}
+	$: followSystem(appearance.mode);
+	$: document.getElementById("app")!.dataset.unTheme = effectiveTheme;
+	$: document.documentElement.dataset.themeMode = appearance.mode;
 	const logTimestampLabel = (timestampMs: number) => new Date(timestampMs).toLocaleTimeString();
-	const outputBackendLabel = () =>
+	$: outputBackendLabel =
 		OUTPUT_BACKENDS.find((backend) => backend.value === snapshot.outputBackend)?.label ?? snapshot.outputBackend;
-	const inputSourceLabel = () => INPUT_SOURCES.find((source) => source.value === snapshot.inputSource)?.label ?? snapshot.inputSource;
-	const inputTransportLabel = () => {
-		if (snapshot.inputSource === "unmf_z") {
-			return "UNMF/Z";
-		}
-		if (snapshot.inputSource === "vmc_osc") {
-			return "VMC/UDP";
-		}
-		return inputSourceLabel();
-	};
+	$: inputSourceLabel = INPUT_SOURCES.find((source) => source.value === snapshot.inputSource)?.label ?? snapshot.inputSource;
 	const signedValue = (value: number) => `${value >= 0 ? "+" : ""}${value.toFixed(3)}`;
 	const clampNorm = (value: number) => Math.max(-1, Math.min(1, value));
 	const axisBarStyle = (value: number) => {
@@ -347,7 +363,7 @@
 		diagramX(positiveMagnitude) - diagramX(-negativeMagnitude);
 	const diagramRangeHeight = (negativeMagnitude: number, positiveMagnitude: number) =>
 		diagramY(-negativeMagnitude) - diagramY(positiveMagnitude);
-	const inputEndpointLabel = () => {
+	const inputEndpointLabel = (snapshot: RuntimeSnapshot) => {
 		if (snapshot.inputSource === "unmf_z") {
 			return `${snapshot.unmfZKey}/v1${snapshot.unmfZTopicMode === "frame" ? "" : "/**"}`;
 		}
@@ -356,25 +372,16 @@
 		}
 		return snapshot.inputSource === "ifacialmocap_tcp" ? "iFacialMocap TCP" : "iFacialMocap UDP";
 	};
-	const routeLabel = () => `${inputSourceLabel()} -> ${outputBackendLabel()}`;
-	function detectSystemTheme(): "light" | "dark" {
-		if (
-			typeof window !== "undefined" &&
-			typeof window.matchMedia === "function" &&
-			window.matchMedia("(prefers-color-scheme: dark)").matches
-		) {
-			return "dark";
-		}
-		return "light";
-	}
-
+	$: routeLabel = `${inputSourceLabel} -> ${outputBackendLabel}`;
 	async function loadAppSettings() {
 		try {
 			const result = await getAppSettings();
 			appSettings = { ...DEFAULT_APP_SETTINGS, ...result };
+			appearance = readAppearance(result.themeMode);
 			const effectiveLocale = appSettings.locale || (await resolveDefaultLocale().catch(() => "ja-JP"));
 			setUiLocale(effectiveLocale);
 		} catch (error) {
+			appearance = { ...appearance, error: true };
 			pushLog("warn", "ui", `Load app settings failed: ${String(error)}`);
 		} finally {
 			appSettingsReady = true;
@@ -399,7 +406,7 @@
 	}
 
 	function setThemeMode(mode: ThemeMode) {
-		void setAppSetting("themeMode", mode);
+		if (appSettingsReady) appearance = saveAppearance(appearance, mode);
 	}
 
 	function setLocale(next: string) {
@@ -411,7 +418,10 @@
 		}
 	}
 	const showSection = (section: AppSection) => {
-		activeSection = section;
+		if (section !== activeSection && (activeSection === "pose" || activeSection === "blend") && snapshot.guide?.stage !== "applied") {
+            void guideAction("cancel").catch(e=>pushLog("error","ui",String(e)));
+        }
+        activeSection = section;
 		window.requestAnimationFrame(() => {
 			document.querySelector<HTMLElement>(".control-column")?.scrollTo({ top: 0 });
 		});
@@ -1321,7 +1331,12 @@
 	}
 
 	function onRecalibrate() {
-		void applyAction("Request recalibration", () => requestRecalibration());
+		if(snapshot.blend.driving?.enabled){
+            document.querySelector<HTMLElement>(".control-column")?.scrollTo({top:0});
+            void applyAction("Prepare calibration",()=>guideAction("measure"));
+            return;
+        }
+        void applyAction("Request recalibration", () => requestRecalibration());
 	}
 
 	function onClutchHotkeyModeChange(event: Event) {
@@ -1335,12 +1350,6 @@
 		void loadAppSettings();
 		void refreshSnapshot();
 		void refreshRunningProcessList();
-
-		const colorSchemeQuery = typeof window.matchMedia === "function" ? window.matchMedia("(prefers-color-scheme: dark)") : null;
-		const onSystemThemeChange = () => {
-			systemThemePreference = colorSchemeQuery?.matches ? "dark" : "light";
-		};
-		colorSchemeQuery?.addEventListener("change", onSystemThemeChange);
 
 		poller = window.setInterval(() => {
 			void refreshSnapshot();
@@ -1356,7 +1365,7 @@
 			if (outputSettingsApplyTimer !== undefined) {
 				window.clearTimeout(outputSettingsApplyTimer);
 			}
-			colorSchemeQuery?.removeEventListener("change", onSystemThemeChange);
+			stopScheme?.();
 			if (copyFeedbackTimer !== undefined) {
 				window.clearTimeout(copyFeedbackTimer);
 			}
@@ -1374,37 +1383,38 @@
 			</div>
 		</div>
 		<div class="status-strip" aria-label="Runtime status summary">
-			<span>{inputSourceLabel()}</span>
-			<span>{outputBackendLabel()}</span>
+			<span>{inputSourceLabel}</span>
+			<span>{outputBackendLabel}</span>
 			<span class:warn={!snapshot.inputConnected}>
 				{snapshot.inputConnected ? $_("status.input_connected") : $_("status.input_waiting")}
 			</span>
-			<span class:warn={!liveSendEnabled()}>
-				{liveSendEnabled() ? $_("status.live_send_on") : $_("status.live_send_off")}
+			<span class:warn={!liveSendEnabled}>
+				{$_(liveSendEnabled ? "status.live_send_on" : liveSendChecked && !snapshot.paused ? "status.filtered" : "status.live_send_off")}
 			</span>
-			<span>{$_("status.confidence", { values: { value: confidencePercent() } })}</span>
+			<span>{$_("status.confidence", { values: { value: confidencePercent } })}</span>
 		</div>
 		<div class="header-actions">
 			<label class="switch live-send-toggle">
-				<input type="checkbox" bind:checked={liveSendChecked} disabled={busy} on:change={onLiveSendCheckboxChange} />
+				<input class="un-switch un-glow un-slide" type="checkbox" bind:checked={liveSendChecked} disabled={busy} on:change={onLiveSendCheckboxChange} />
 				<span>{$_("runtime.live_send")}</span>
 			</label>
 			<ThemeModeSwitch
+				disabled={!appSettingsReady || appearance.error}
 				className="theme-switch"
-				mode={appSettings.themeMode}
-				title={appSettings.themeMode === "system"
-					? $_("theme.system_title", { values: { theme: systemThemePreference } })
+				mode={appearance.mode}
+				title={appearance.mode === "system"
+					? $_("theme.system_title", { values: { theme: $_("theme." + effectiveTheme) } })
 					: $_("theme.override_title")}
 				ariaLabel={$_("settings.theme.label")}
 				onChange={setThemeMode}
 			/>
 		</div>
+		{#if appearance.error}<div class="appearance-warning" role="alert">{$_("theme.error")}</div>{/if}
 	</header>
-
 	<section class="workspace">
 		<aside class="side-rail" aria-label="Primary navigation">
 			{#each APP_SECTIONS as section}
-				<button type="button" class:active={activeSection === section.id} on:click={() => showSection(section.id)}>
+				<button type="button" data-un-surface={activeSection === section.id ? "moon" : undefined} aria-current={activeSection === section.id ? "page" : undefined} class:active={activeSection === section.id} on:click={() => showSection(section.id)}>
 					<span class="nav-icon"><svelte:component this={section.icon} size={17} /></span>
 					<span class="nav-text">
 						<strong>{$_(section.labelKey)}</strong>
@@ -1413,7 +1423,7 @@
 				</button>
 			{/each}
 			<div class="rail-footer">
-				<span>{activeSection === "settings" ? $_("settings.title") : routeLabel()}</span>
+				<span>{activeSection === "settings" ? $_("settings.title") : routeLabel}</span>
 			</div>
 		</aside>
 
@@ -1421,6 +1431,9 @@
 			{#if activeSection === "settings"}
 				<AppSettingsView
 					{appSettings}
+					mode={appearance.mode}
+					inherited={appearance.inherited}
+					disabled={!appSettingsReady || appearance.error}
 					{availableLocales}
 					appVersion={APP_VERSION}
 					onSetThemeMode={setThemeMode}
@@ -1428,20 +1441,20 @@
 				/>
 			{:else}
 				<section class="status-grid">
-					<article class="status-card">
+					<article class="un-panel status-card">
 						<h2>{$_("cards.input_link")}</h2>
 						<p class={`pill ${snapshot.inputConnected ? "ok" : "warn"}`}>
 							{snapshot.inputConnected ? $_("state.connected") : $_("state.waiting")}
 						</p>
-						<span>{inputSourceLabel()}</span>
+						<span>{inputSourceLabel}</span>
 					</article>
 
-					<article class="status-card">
+					<article class="un-panel status-card">
 						<h2>{$_("cards.output_backend")}</h2>
 						<p class={`pill ${snapshot.outputSendFilterAllowed ? "ok" : "warn"}`}>
 							{snapshot.outputSendFilterAllowed ? $_("state.send_allowed") : $_("state.send_blocked")}
 						</p>
-						<span>{outputBackendLabel()}</span>
+						<span>{outputBackendLabel}</span>
 						{#if snapshot.outputSendFilterActiveProcess}
 							<span
 								>{$_("cards.active_process", {
@@ -1451,7 +1464,7 @@
 						{/if}
 					</article>
 
-					<article class="status-card">
+					<article class="un-panel status-card">
 						<h2>{$_("cards.tracking")}</h2>
 						<p class={`pill ${snapshot.active ? "ok" : "warn"}`}>
 							{snapshot.active ? $_("state.active") : $_("state.idle")}
@@ -1461,12 +1474,19 @@
 					</article>
 				</section>
 
+				{#if (activeSection==="pose" || activeSection==="blend") && !busy && !snapshot.configUpgradePending}
+                    <Guide {snapshot} openInput={()=>showSection("runtime")} />
+                {/if}
+                {#if activeSection === "blend" && !busy && (!snapshot.guide || snapshot.guide.stage === "applied")}
+					{#key snapshot.blend.driving?.enabled}<BlendPanel {snapshot} />{/key}
+				{/if}
+
 				{#if activeSection === "pose"}
-					<section id="section-pose" class="deck-section pose-diagram-panel">
+					<section id="section-pose" class="un-panel deck-section pose-diagram-panel">
 						<div class="diagram-head">
 							<div>
 								<h2>{$_("nav.pose_axis")}</h2>
-								<p class="hint">{routeLabel()}</p>
+								<p class="hint">{routeLabel}</p>
 							</div>
 							<div class="diagram-pills">
 								<span class={`pill ${snapshot.active ? "ok" : "warn"}`}>
@@ -1535,17 +1555,17 @@
 										/>
 									</svg>
 								</div>
-								<button class="recalibrate" disabled={busy} on:click={onRecalibrate}>{$_("actions.recalibrate")}</button>
+								<button class="un-button un-primary un-gradient un-lift recalibrate" disabled={busy || snapshot.paused || !!snapshot.guide} on:click={onRecalibrate}>{$_("actions.recalibrate")}</button>
 							</div>
 
 							<div class="pose-readout">
 								<div class="readout-row">
 									<span>{$_("pose.input_type")}</span>
-									<strong>{inputTransportLabel()}</strong>
+									<strong>{inputSourceLabel}</strong>
 								</div>
 								<div class="readout-row">
 									<span>{$_("pose.input_endpoint")}</span>
-									<strong>{inputEndpointLabel()}</strong>
+									<strong>{inputEndpointLabel(snapshot)}</strong>
 								</div>
 								<div class="diagram-legend-row">
 									<span><i class="legend-line raw"></i>{$_("pose.input")}</span>
@@ -1635,7 +1655,7 @@
 				{/if}
 
 				{#if activeSection === "pose"}
-					<section id="section-axis" class="deck-section telemetry-panel">
+					<section id="section-axis" class="un-panel deck-section telemetry-panel">
 						<h2>{$_("axis.title")}</h2>
 
 						<div class="axis-grid">
@@ -1658,7 +1678,7 @@
 										)}
 									>
 										<input
-											class="axis-slider"
+											class="un-range axis-slider"
 											type="range"
 											min={AXIS_INPUT_RANGE_MIN}
 											max={AXIS_INPUT_RANGE_MAX}
@@ -1667,7 +1687,7 @@
 											on:input={(event) => onAxisInputRangeInput(event, (value) => (pitchPosInputStartDraft = value))}
 										/>
 										<input
-											class="axis-slider"
+											class="un-range axis-slider"
 											type="range"
 											min={AXIS_INPUT_RANGE_MIN}
 											max={AXIS_INPUT_RANGE_MAX}
@@ -1678,7 +1698,7 @@
 									</div>
 									<div class="axis-number-pair">
 										<input
-											class="axis-number"
+											class="un-field axis-number"
 											type="number"
 											min={AXIS_INPUT_RANGE_MIN}
 											max={AXIS_INPUT_RANGE_MAX}
@@ -1686,7 +1706,7 @@
 											value={pitchPosInputStartDraft}
 											on:input={(event) => onAxisInputRangeInput(event, (value) => (pitchPosInputStartDraft = value))}
 										/><input
-											class="axis-number"
+											class="un-field axis-number"
 											type="number"
 											min={AXIS_INPUT_RANGE_MIN}
 											max={AXIS_INPUT_RANGE_MAX}
@@ -1706,7 +1726,7 @@
 										)}
 									>
 										<input
-											class="axis-slider"
+											class="un-range axis-slider"
 											type="range"
 											min={AXIS_OUTPUT_RANGE_MIN}
 											max={AXIS_OUTPUT_RANGE_MAX}
@@ -1716,7 +1736,7 @@
 												onAxisOutputRangeInput(event, (value) => (pitchPosOutputStartDraft = value))}
 										/>
 										<input
-											class="axis-slider"
+											class="un-range axis-slider"
 											type="range"
 											min={AXIS_OUTPUT_RANGE_MIN}
 											max={AXIS_OUTPUT_RANGE_MAX}
@@ -1727,7 +1747,7 @@
 									</div>
 									<div class="axis-number-pair">
 										<input
-											class="axis-number"
+											class="un-field axis-number"
 											type="number"
 											min={AXIS_OUTPUT_RANGE_MIN}
 											max={AXIS_OUTPUT_RANGE_MAX}
@@ -1736,7 +1756,7 @@
 											on:input={(event) =>
 												onAxisOutputRangeInput(event, (value) => (pitchPosOutputStartDraft = value))}
 										/><input
-											class="axis-number"
+											class="un-field axis-number"
 											type="number"
 											min={AXIS_OUTPUT_RANGE_MIN}
 											max={AXIS_OUTPUT_RANGE_MAX}
@@ -1774,7 +1794,7 @@
 										)}
 									>
 										<input
-											class="axis-slider"
+											class="un-range axis-slider"
 											type="range"
 											min={AXIS_INPUT_RANGE_MIN}
 											max={AXIS_INPUT_RANGE_MAX}
@@ -1782,7 +1802,7 @@
 											value={yawNegInputStartDraft}
 											on:input={(event) => onAxisInputRangeInput(event, (value) => (yawNegInputStartDraft = value))}
 										/><input
-											class="axis-slider"
+											class="un-range axis-slider"
 											type="range"
 											min={AXIS_INPUT_RANGE_MIN}
 											max={AXIS_INPUT_RANGE_MAX}
@@ -1793,7 +1813,7 @@
 									</div>
 									<div class="axis-number-pair">
 										<input
-											class="axis-number"
+											class="un-field axis-number"
 											type="number"
 											min={AXIS_INPUT_RANGE_MIN}
 											max={AXIS_INPUT_RANGE_MAX}
@@ -1801,7 +1821,7 @@
 											value={yawNegInputStartDraft}
 											on:input={(event) => onAxisInputRangeInput(event, (value) => (yawNegInputStartDraft = value))}
 										/><input
-											class="axis-number"
+											class="un-field axis-number"
 											type="number"
 											min={AXIS_INPUT_RANGE_MIN}
 											max={AXIS_INPUT_RANGE_MAX}
@@ -1821,7 +1841,7 @@
 										)}
 									>
 										<input
-											class="axis-slider"
+											class="un-range axis-slider"
 											type="range"
 											min={AXIS_OUTPUT_RANGE_MIN}
 											max={AXIS_OUTPUT_RANGE_MAX}
@@ -1829,7 +1849,7 @@
 											value={yawNegOutputStartDraft}
 											on:input={(event) => onAxisOutputRangeInput(event, (value) => (yawNegOutputStartDraft = value))}
 										/><input
-											class="axis-slider"
+											class="un-range axis-slider"
 											type="range"
 											min={AXIS_OUTPUT_RANGE_MIN}
 											max={AXIS_OUTPUT_RANGE_MAX}
@@ -1840,7 +1860,7 @@
 									</div>
 									<div class="axis-number-pair">
 										<input
-											class="axis-number"
+											class="un-field axis-number"
 											type="number"
 											min={AXIS_OUTPUT_RANGE_MIN}
 											max={AXIS_OUTPUT_RANGE_MAX}
@@ -1848,7 +1868,7 @@
 											value={yawNegOutputStartDraft}
 											on:input={(event) => onAxisOutputRangeInput(event, (value) => (yawNegOutputStartDraft = value))}
 										/><input
-											class="axis-number"
+											class="un-field axis-number"
 											type="number"
 											min={AXIS_OUTPUT_RANGE_MIN}
 											max={AXIS_OUTPUT_RANGE_MAX}
@@ -1886,7 +1906,7 @@
 										)}
 									>
 										<input
-											class="axis-slider"
+											class="un-range axis-slider"
 											type="range"
 											min={AXIS_INPUT_RANGE_MIN}
 											max={AXIS_INPUT_RANGE_MAX}
@@ -1894,7 +1914,7 @@
 											value={yawPosInputStartDraft}
 											on:input={(event) => onAxisInputRangeInput(event, (value) => (yawPosInputStartDraft = value))}
 										/><input
-											class="axis-slider"
+											class="un-range axis-slider"
 											type="range"
 											min={AXIS_INPUT_RANGE_MIN}
 											max={AXIS_INPUT_RANGE_MAX}
@@ -1905,7 +1925,7 @@
 									</div>
 									<div class="axis-number-pair">
 										<input
-											class="axis-number"
+											class="un-field axis-number"
 											type="number"
 											min={AXIS_INPUT_RANGE_MIN}
 											max={AXIS_INPUT_RANGE_MAX}
@@ -1913,7 +1933,7 @@
 											value={yawPosInputStartDraft}
 											on:input={(event) => onAxisInputRangeInput(event, (value) => (yawPosInputStartDraft = value))}
 										/><input
-											class="axis-number"
+											class="un-field axis-number"
 											type="number"
 											min={AXIS_INPUT_RANGE_MIN}
 											max={AXIS_INPUT_RANGE_MAX}
@@ -1933,7 +1953,7 @@
 										)}
 									>
 										<input
-											class="axis-slider"
+											class="un-range axis-slider"
 											type="range"
 											min={AXIS_OUTPUT_RANGE_MIN}
 											max={AXIS_OUTPUT_RANGE_MAX}
@@ -1941,7 +1961,7 @@
 											value={yawPosOutputStartDraft}
 											on:input={(event) => onAxisOutputRangeInput(event, (value) => (yawPosOutputStartDraft = value))}
 										/><input
-											class="axis-slider"
+											class="un-range axis-slider"
 											type="range"
 											min={AXIS_OUTPUT_RANGE_MIN}
 											max={AXIS_OUTPUT_RANGE_MAX}
@@ -1952,7 +1972,7 @@
 									</div>
 									<div class="axis-number-pair">
 										<input
-											class="axis-number"
+											class="un-field axis-number"
 											type="number"
 											min={AXIS_OUTPUT_RANGE_MIN}
 											max={AXIS_OUTPUT_RANGE_MAX}
@@ -1960,7 +1980,7 @@
 											value={yawPosOutputStartDraft}
 											on:input={(event) => onAxisOutputRangeInput(event, (value) => (yawPosOutputStartDraft = value))}
 										/><input
-											class="axis-number"
+											class="un-field axis-number"
 											type="number"
 											min={AXIS_OUTPUT_RANGE_MIN}
 											max={AXIS_OUTPUT_RANGE_MAX}
@@ -1998,7 +2018,7 @@
 										)}
 									>
 										<input
-											class="axis-slider"
+											class="un-range axis-slider"
 											type="range"
 											min={AXIS_INPUT_RANGE_MIN}
 											max={AXIS_INPUT_RANGE_MAX}
@@ -2006,7 +2026,7 @@
 											value={pitchNegInputStartDraft}
 											on:input={(event) => onAxisInputRangeInput(event, (value) => (pitchNegInputStartDraft = value))}
 										/><input
-											class="axis-slider"
+											class="un-range axis-slider"
 											type="range"
 											min={AXIS_INPUT_RANGE_MIN}
 											max={AXIS_INPUT_RANGE_MAX}
@@ -2017,7 +2037,7 @@
 									</div>
 									<div class="axis-number-pair">
 										<input
-											class="axis-number"
+											class="un-field axis-number"
 											type="number"
 											min={AXIS_INPUT_RANGE_MIN}
 											max={AXIS_INPUT_RANGE_MAX}
@@ -2025,7 +2045,7 @@
 											value={pitchNegInputStartDraft}
 											on:input={(event) => onAxisInputRangeInput(event, (value) => (pitchNegInputStartDraft = value))}
 										/><input
-											class="axis-number"
+											class="un-field axis-number"
 											type="number"
 											min={AXIS_INPUT_RANGE_MIN}
 											max={AXIS_INPUT_RANGE_MAX}
@@ -2045,7 +2065,7 @@
 										)}
 									>
 										<input
-											class="axis-slider"
+											class="un-range axis-slider"
 											type="range"
 											min={AXIS_OUTPUT_RANGE_MIN}
 											max={AXIS_OUTPUT_RANGE_MAX}
@@ -2054,7 +2074,7 @@
 											on:input={(event) =>
 												onAxisOutputRangeInput(event, (value) => (pitchNegOutputStartDraft = value))}
 										/><input
-											class="axis-slider"
+											class="un-range axis-slider"
 											type="range"
 											min={AXIS_OUTPUT_RANGE_MIN}
 											max={AXIS_OUTPUT_RANGE_MAX}
@@ -2065,7 +2085,7 @@
 									</div>
 									<div class="axis-number-pair">
 										<input
-											class="axis-number"
+											class="un-field axis-number"
 											type="number"
 											min={AXIS_OUTPUT_RANGE_MIN}
 											max={AXIS_OUTPUT_RANGE_MAX}
@@ -2074,7 +2094,7 @@
 											on:input={(event) =>
 												onAxisOutputRangeInput(event, (value) => (pitchNegOutputStartDraft = value))}
 										/><input
-											class="axis-number"
+											class="un-field axis-number"
 											type="number"
 											min={AXIS_OUTPUT_RANGE_MIN}
 											max={AXIS_OUTPUT_RANGE_MAX}
@@ -2098,27 +2118,27 @@
 							<article class="axis-advanced-card">
 								<h3>{$_("axis.direction")}</h3>
 								<label class="switch">
-									<input type="checkbox" checked={invertYawDraft} on:change={onInvertYawToggle} />
+									<input class="un-switch un-glow un-slide" type="checkbox" checked={invertYawDraft} on:change={onInvertYawToggle} />
 									<span>{$_("axis.yaw_invert")}</span>
 								</label>
 								<label class="switch">
-									<input type="checkbox" checked={invertPitchDraft} on:change={onInvertPitchToggle} />
+									<input class="un-switch un-glow un-slide" type="checkbox" checked={invertPitchDraft} on:change={onInvertPitchToggle} />
 									<span>{$_("axis.pitch_invert")}</span>
 								</label>
-								<p class="axis-caption">入力方向を反転します。Pitch が逆向きに感じる場合は Pitch invert を有効化</p>
+								<p class="axis-caption">{$_("runtime.invert_hint")}</p>
 							</article>
 
 							<article class="axis-advanced-card">
 								<h3>{$_("axis.output_easing")}</h3>
 								<label class="switch">
-									<input type="checkbox" checked={outputEasingEnabledDraft} on:change={onOutputEasingEnabledToggle} />
+									<input class="un-switch un-glow un-slide" type="checkbox" checked={outputEasingEnabledDraft} on:change={onOutputEasingEnabledToggle} />
 									<span>{$_("axis.easing_enabled")}</span>
 								</label>
 								<div class="axis-editor">
 									<span class="axis-field-label">{$_("axis.alpha")}</span>
 									<input
 										id="output-easing-alpha-range"
-										class="axis-slider"
+										class="un-range axis-slider"
 										type="range"
 										min={OUTPUT_EASING_ALPHA_MIN}
 										max={OUTPUT_EASING_ALPHA_MAX}
@@ -2129,7 +2149,7 @@
 									/>
 									<input
 										id="output-easing-alpha-number"
-										class="axis-number"
+										class="un-field axis-number"
 										type="number"
 										min={OUTPUT_EASING_ALPHA_MIN}
 										max={OUTPUT_EASING_ALPHA_MAX}
@@ -2140,7 +2160,7 @@
 									/>
 								</div>
 								<p class="axis-caption">
-									alpha {snapshot.outputEasingAlpha.toFixed(2)}（低いほど滑らか/遅い, 高いほど追従/速い）
+									alpha {snapshot.outputEasingAlpha.toFixed(2)}{$_("runtime.alpha_hint")}
 								</p>
 							</article>
 						</div>
@@ -2153,7 +2173,7 @@
 										<span class="axis-field-label">{$_("axis.speed")}</span>
 										<input
 											id="ets2-relative-angular-velocity-range"
-											class="axis-slider"
+											class="un-range axis-slider"
 											type="range"
 											min={ETS2_RELATIVE_ANGULAR_VELOCITY_MIN}
 											max={ETS2_RELATIVE_ANGULAR_VELOCITY_MAX}
@@ -2164,7 +2184,7 @@
 										/>
 										<input
 											id="ets2-relative-angular-velocity-number"
-											class="axis-number"
+											class="un-field axis-number"
 											type="number"
 											min={ETS2_RELATIVE_ANGULAR_VELOCITY_MIN}
 											max={ETS2_RELATIVE_ANGULAR_VELOCITY_MAX}
@@ -2180,7 +2200,7 @@
 								</div>
 								<div>
 									<label class="switch">
-										<input
+										<input class="un-switch un-glow un-slide"
 											type="checkbox"
 											checked={ets2RelativeAccumulationResetEnabledDraft}
 											disabled={snapshot.outputBackend !== "ets2_relative"}
@@ -2192,7 +2212,7 @@
 										<span class="axis-field-label">{$_("axis.timeout")}</span>
 										<input
 											id="ets2-relative-accumulation-reset-timeout-range"
-											class="axis-slider"
+											class="un-range axis-slider"
 											type="range"
 											min={ETS2_RELATIVE_ACCUMULATION_RESET_TIMEOUT_MIN}
 											max={ETS2_RELATIVE_ACCUMULATION_RESET_TIMEOUT_MAX}
@@ -2204,7 +2224,7 @@
 										/>
 										<input
 											id="ets2-relative-accumulation-reset-timeout-number"
-											class="axis-number"
+											class="un-field axis-number"
 											type="number"
 											min={ETS2_RELATIVE_ACCUMULATION_RESET_TIMEOUT_MIN}
 											max={ETS2_RELATIVE_ACCUMULATION_RESET_TIMEOUT_MAX}
@@ -2224,7 +2244,7 @@
 										<span class="axis-field-label">{$_("axis.return_speed")}</span>
 										<input
 											id="ets2-relative-auto-return-angular-velocity-range"
-											class="axis-slider"
+											class="un-range axis-slider"
 											type="range"
 											min={ETS2_RELATIVE_ANGULAR_VELOCITY_MIN}
 											max={ETS2_RELATIVE_ANGULAR_VELOCITY_MAX}
@@ -2236,7 +2256,7 @@
 										/>
 										<input
 											id="ets2-relative-auto-return-angular-velocity-number"
-											class="axis-number"
+											class="un-field axis-number"
 											type="number"
 											min={ETS2_RELATIVE_ANGULAR_VELOCITY_MIN}
 											max={ETS2_RELATIVE_ANGULAR_VELOCITY_MAX}
@@ -2257,26 +2277,26 @@
 						<article class="axis-advanced-card">
 							<h3>{$_("axis.spike_rejection")}</h3>
 							<label class="switch">
-								<input type="checkbox" checked={spikeRejectionEnabledDraft} on:change={onSpikeRejectionEnabledToggle} />
+								<input class="un-switch un-glow un-slide" type="checkbox" checked={spikeRejectionEnabledDraft} on:change={onSpikeRejectionEnabledToggle} />
 								<span>{$_("axis.spike_rejection_enabled")}</span>
 							</label>
-							<p class="axis-caption">トラッキング失敗時に原点へ戻るガタツキを抑制（MediaPipe / Warudo 環境で有効）</p>
+							<p class="axis-caption">{$_("runtime.loss_hint")}</p>
 						</article>
 					</section>
 				{/if}
 
 				{#if activeSection === "filter"}
-					<section id="section-filter" class="deck-section filter-panel">
+					<section id="section-filter" class="un-panel deck-section filter-panel">
 						<div class="filter-head">
 							<h2>{$_("filter.title")}</h2>
-							<button type="button" class="action ghost" disabled={processListBusy} on:click={refreshRunningProcessList}>
+							<button type="button" class="un-button action ghost" disabled={processListBusy} on:click={refreshRunningProcessList}>
 								{processListBusy ? "Loading..." : "Refresh Process List"}
 							</button>
 						</div>
 
 						<div class="control">
 							<label for="send-filter-mode">{$_("filter.mode")}</label>
-							<select id="send-filter-mode" value={snapshot.outputSendFilterMode} on:change={onFilterModeChange}>
+							<select class="un-field" id="send-filter-mode" value={snapshot.outputSendFilterMode} on:change={onFilterModeChange}>
 								{#each OUTPUT_FILTER_MODES as option}
 									<option value={option.value}>{$_(option.labelKey)}</option>
 								{/each}
@@ -2308,7 +2328,7 @@
 							<div class="control compact">
 								<label for="running-process-select">{$_("filter.add_running_process")}</label>
 								<div class="row-inline">
-									<select
+									<select class="un-field"
 										id="running-process-select"
 										value={selectedRunningProcess}
 										on:change={(event) => (selectedRunningProcess = (event.currentTarget as HTMLSelectElement).value)}
@@ -2318,21 +2338,21 @@
 											<option value={processName}>{processName}</option>
 										{/each}
 									</select>
-									<button type="button" class="action" on:click={onAddRunningProcess}>{$_("actions.add")}</button>
+									<button type="button" class="un-button un-gradient un-lift action" on:click={onAddRunningProcess}>{$_("actions.add")}</button>
 								</div>
 							</div>
 
 							<div class="control compact">
 								<label for="manual-process-name">{$_("filter.add_manual_process")}</label>
 								<div class="row-inline">
-									<input
+									<input class="un-field"
 										id="manual-process-name"
 										type="text"
 										placeholder="eurotrucks2.exe"
 										value={processInput}
 										on:input={(event) => (processInput = (event.currentTarget as HTMLInputElement).value)}
 									/>
-									<button type="button" class="action" on:click={onAddManualProcess}>{$_("actions.add")}</button>
+									<button type="button" class="un-button un-gradient un-lift action" on:click={onAddManualProcess}>{$_("actions.add")}</button>
 								</div>
 							</div>
 						</div>
@@ -2353,15 +2373,18 @@
 			{/if}
 		</section>
 
-		<aside class="console-column" aria-label={$_("logs.title")}>
-			<section class="log-panel" aria-live="polite">
+		<aside class="console-column" class:with-drive={activeSection === "blend" && !snapshot.guide && snapshot.blend.driving?.enabled} aria-label={$_("logs.title")}>
+            {#if activeSection === "blend" && !snapshot.guide && snapshot.blend.driving?.enabled}
+                <DriveMeter {snapshot} />
+            {/if}
+			<section class="un-panel log-panel" aria-live="polite">
 				<div class="log-toolbar">
 					<p class="log-count">
 						{$_("logs.entries", { values: { count: logs.length } })}
 					</p>
 					<div class="log-actions">
-						<button type="button" class="action" on:click={copyLogs}>{$_("actions.copy")}</button>
-						<button type="button" class="action ghost" on:click={clearLogs}>{$_("actions.clear")}</button>
+						<button type="button" class="un-button un-gradient un-lift action" on:click={copyLogs}>{$_("actions.copy")}</button>
+						<button type="button" class="un-button action ghost" on:click={clearLogs}>{$_("actions.clear")}</button>
 					</div>
 				</div>
 
@@ -2396,11 +2419,12 @@
 			<p class="dialog-kicker">{$_("migration.kicker")}</p>
 			<h2 id="migration-title">{$_("migration.title")}</h2>
 			<p>{$_("migration.body")}</p>
+			{#if actionError}<p role="alert">{actionError}</p>{/if}
 			<div class="dialog-actions">
-				<button type="button" class="action" disabled={migrationBusy} on:click={() => resolvePitchMigration(true)}>
+				<button type="button" class="un-button un-gradient un-lift action" disabled={migrationBusy} on:click={() => resolvePitchMigration(true)}>
 					{$_("migration.flip_pitch")}
 				</button>
-				<button type="button" class="action ghost" disabled={migrationBusy} on:click={() => resolvePitchMigration(false)}>
+				<button type="button" class="un-button action ghost" disabled={migrationBusy} on:click={() => resolvePitchMigration(false)}>
 					{$_("migration.keep_pitch")}
 				</button>
 			</div>

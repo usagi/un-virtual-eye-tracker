@@ -6,14 +6,82 @@ export type OutputSendFilterMode = "unrestricted" | "foreground_process";
 export type VmcOscPassthroughMode = "raw_udp_forward";
 export type UnmfZTopicMode = "frame" | "by_primary_source" | "by_stream_id";
 export type ClutchHotkeyMode = "toggle" | "press_on_release_off";
-export type ThemeMode = "system" | "light" | "dark";
+export type { Preference as ThemeMode } from "../vendor/unuit/theme";
 
 export type AppSettings = {
-	themeMode: ThemeMode;
+	themeMode: string | null; // Legacy TOML preference, read only
 	locale: string;
 };
 
+export type Driving = {
+	enabled: boolean;
+	gaze_assist: boolean;
+	early_deg: number;
+	start_deg: number;
+	vertical_deg: number;
+	down_deg?: number;
+	right_start_deg?: number;
+	right_sensitivity?: number;
+	up_sensitivity?: number;
+	down_sensitivity?: number;
+	sensitivity: number;
+	hold: number;
+	release_deg: number;
+};
+export const drivingDefaults: Driving = {
+	enabled: true,
+	gaze_assist: true,
+	early_deg: 16,
+	start_deg: 24,
+	vertical_deg: 10,
+	sensitivity: 1,
+	hold: 0.72,
+	release_deg: 7,
+};
+export type Blend = {
+	driving?: Driving;
+	head_yaw: number;
+	head_pitch: number;
+	eye_yaw: number;
+	eye_pitch: number;
+	invert_head_yaw: boolean;
+	invert_head_pitch: boolean;
+	invert_eye_yaw: boolean;
+	invert_eye_pitch: boolean;
+};
+export const defaultBlend: Blend = {
+	head_yaw: 0.3,
+	head_pitch: 0.6,
+	eye_yaw: 0.7,
+	eye_pitch: 0.4,
+	invert_head_yaw: false,
+	invert_head_pitch: false,
+	invert_eye_yaw: false,
+	invert_eye_pitch: false,
+};
+export const setBlend = (blend: Blend) => invokeRuntime<void>("set_blend", { blend });
+export type GuideAction = "trial" | "measure" | "cancel" | "accept" | "undo";
+export const guideAction = (action: GuideAction) => invokeRuntime<void>("guide_action", { action });
 export type RuntimeSnapshot = {
+	offerDriving?: boolean;
+	guide?: {
+		stage: "trial" | "prepare" | "measuring" | "timeout" | "disabled" | "review" | "applied";
+		before: number[];
+		after: number[];
+		eye: number[];
+		output: number[];
+		reading: RuntimeSnapshot["blendReading"];
+	} | null;
+	blend: Blend;
+	blendReading: {
+		input_valid: boolean;
+		missing_head: boolean;
+		missing_eyes: boolean;
+		phase: "center" | "primed" | "turning" | "holding";
+		head: [number, number];
+		eye: [number, number];
+		mixed: [number, number];
+	} | null;
 	inputConnected: boolean;
 	outputEnabled: boolean;
 	outputClutchEngaged: boolean;

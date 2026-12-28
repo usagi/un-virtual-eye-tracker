@@ -60,8 +60,20 @@ impl Default for TrackingNormalizationConfig {
  }
 }
 
+/// Split input streams may temporarily carry just one part of the pose.
+/// Receivers without split streams supply complete frames by default.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct PartialInput {
+ pub missing_head: bool,
+ pub missing_eyes: bool,
+ pub held_head: bool,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct TrackingFrame {
+ pub parts: PartialInput,
+ /// True for UNMF gaze vectors and eye signals. Preserve raw units through calibration.
+ pub eye_pitch_up_positive: bool,
  pub timestamp_ms: u64,
  pub head_yaw_deg: f32,
  pub head_pitch_deg: f32,
@@ -79,6 +91,8 @@ pub struct TrackingFrame {
 impl Default for TrackingFrame {
  fn default() -> Self {
   Self {
+   parts: PartialInput::default(),
+   eye_pitch_up_positive: false,
    timestamp_ms: 0,
    head_yaw_deg: 0.0,
    head_pitch_deg: 0.0,
@@ -156,6 +170,8 @@ impl TrackingFrame {
   };
 
   Self {
+   parts: PartialInput::default(),
+   eye_pitch_up_positive: false,
    timestamp_ms: raw.timestamp_ms,
    head_yaw_deg: raw.head_yaw_deg,
    head_pitch_deg: raw.head_pitch_deg,

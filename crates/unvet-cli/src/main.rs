@@ -6,13 +6,12 @@ use std::{
 };
 
 use tracing::{info, warn};
-use unvet_config::{AppConfig, InputSource, MappingBlendPreset, MappingConfig, MappingCurvePreset, UnmfZTopicMode, VmcOscPassthroughMode};
+use unvet_config::{AppConfig, InputSource, UnmfZTopicMode, VmcOscPassthroughMode};
 use unvet_core::{
  AppResult,
  calibration::NeutralPoseCalibration,
  filter::{OutputFrameSmoother, TrackingFrameStabilizer},
  logging,
- mapping::{AxisMappingSettings, HeadEyeBlendPreset, ResponseCurvePreset, map_angle_to_normalized, mix_eye_and_head, resolve_head_eye_mix},
  model::{OutputFrame, TrackingFrame},
  ports::InputReceiver,
 };
@@ -109,123 +108,6 @@ fn default_config_path() -> PathBuf {
  PathBuf::from("config/unvet.toml")
 }
 
-fn build_output_frame(frame: TrackingFrame, mapping: &MappingConfig, input_source: InputSource) -> OutputFrame {
- let blend_preset = match mapping.head_eye_blend_preset {
-  MappingBlendPreset::Custom => HeadEyeBlendPreset::Custom,
-  MappingBlendPreset::Balanced => HeadEyeBlendPreset::Balanced,
-  MappingBlendPreset::EyeDominant => HeadEyeBlendPreset::EyeDominant,
-  MappingBlendPreset::HeadDominant => HeadEyeBlendPreset::HeadDominant,
- };
- let (yaw_mix, pitch_mix) = resolve_head_eye_mix(blend_preset, mapping.eye_head_mix_yaw, mapping.eye_head_mix_pitch);
-
- let (eye_yaw_deg, eye_pitch_deg, head_yaw_deg, head_pitch_deg) = match input_source {
-  InputSource::IfacialmocapUdp | InputSource::IfacialmocapTcp => {
-   // iFacialMocap reports horizontal/vertical in an axis order opposite to our internal yaw/pitch labels.
-   (frame.eye_pitch_deg, frame.eye_yaw_deg, frame.head_pitch_deg, frame.head_yaw_deg)
-  },
-  InputSource::VmcOsc | InputSource::UnmfZ => (frame.eye_yaw_deg, -frame.eye_pitch_deg, frame.head_yaw_deg, -frame.head_pitch_deg),
- };
-
- let mixed_yaw = mix_eye_and_head(eye_yaw_deg, head_yaw_deg, yaw_mix);
- let mixed_pitch = mix_eye_and_head(eye_pitch_deg, head_pitch_deg, pitch_mix);
- let response_curve = match mapping.response_curve_preset {
-  MappingCurvePreset::Linear => ResponseCurvePreset::Linear,
-  MappingCurvePreset::Smooth => ResponseCurvePreset::Smooth,
-  MappingCurvePreset::Aggressive => ResponseCurvePreset::Aggressive,
- };
-
- let yaw_settings = AxisMappingSettings {
-  sensitivity: mapping.yaw_sensitivity,
-  deadzone: mapping.deadzone_percent,
-  max_input_angle_deg: 35.0,
-  response_curve,
- };
- let pitch_settings = AxisMappingSettings {
-  sensitivity: mapping.pitch_sensitivity,
-  deadzone: mapping.deadzone_percent,
-  max_input_angle_deg: 25.0,
-  response_curve,
- };
-
- let yaw_invert = if mapping.invert_output_yaw { -1.0_f32 } else { 1.0_f32 };
- let pitch_invert = if mapping.invert_output_pitch { -1.0_f32 } else { 1.0_f32 };
- let yaw_raw = map_angle_to_normalized(mixed_yaw * yaw_invert, yaw_settings);
- let pitch_raw = map_angle_to_normalized(mixed_pitch * pitch_invert, pitch_settings);
-
- OutputFrame {
-  look_yaw_norm: map_directional_axis(
-   yaw_raw,
-   mapping.yaw_pos_input_deadzone,
-   mapping.yaw_pos_input_range_end,
-   mapping.yaw_pos_output_range_start,
-   mapping.yaw_pos_output_multiplier,
-   mapping.yaw_neg_input_deadzone,
-   mapping.yaw_neg_input_range_end,
-   mapping.yaw_neg_output_range_start,
-   mapping.yaw_neg_output_multiplier,
-  ),
-  look_pitch_norm: map_directional_axis(
-   pitch_raw,
-   mapping.pitch_pos_input_deadzone,
-   mapping.pitch_pos_input_range_end,
-   mapping.pitch_pos_output_range_start,
-   mapping.pitch_pos_output_multiplier,
-   mapping.pitch_neg_input_deadzone,
-   mapping.pitch_neg_input_range_end,
-   mapping.pitch_neg_output_range_start,
-   mapping.pitch_neg_output_multiplier,
-  ),
-  look_yaw_norm_raw: yaw_raw,
-  look_pitch_norm_raw: pitch_raw,
-  confidence: frame.confidence,
-  active: frame.active,
- }
-}
-
-fn map_directional_axis(
- value: f32,
- pos_input_start: f32,
- pos_input_end: f32,
- pos_output_start: f32,
- pos_output_end: f32,
- neg_input_start: f32,
- neg_input_end: f32,
- neg_output_start: f32,
- neg_output_end: f32,
-) -> f32 {
- let value = value.clamp(-1.0, 1.0);
- if value > 0.0 {
-  project_axis_magnitude(value, pos_input_start, pos_input_end, pos_output_start, pos_output_end)
- } else if value < 0.0 {
-  -project_axis_magnitude(value.abs(), neg_input_start, neg_input_end, neg_output_start, neg_output_end)
- } else {
-  0.0
- }
-}
-
-fn project_axis_magnitude(value: f32, input_start: f32, input_end: f32, output_start: f32, output_end: f32) -> f32 {
- let input_start = input_start.clamp(0.0, 1.0);
- let input_end = input_end.clamp(0.0, 1.0);
- let (input_start, input_end) = if input_start <= input_end {
-  (input_start, input_end)
- } else {
-  (input_end, input_start)
- };
- if value < input_start || value > input_end || (input_end - input_start).abs() <= f32::EPSILON {
-  return 0.0;
- }
-
- let output_start = output_start.clamp(0.0, 1.0);
- let output_end = output_end.clamp(0.0, 1.0);
- let (output_start, output_end) = if output_start <= output_end {
-  (output_start, output_end)
- } else {
-  (output_end, output_start)
- };
- let t = ((value - input_start) / (input_end - input_start)).clamp(0.0, 1.0);
- output_start + (output_end - output_start) * t
-}
-
 fn build_calibration(config: &AppConfig) -> NeutralPoseCalibration {
  match config.calibration.offsets() {
   Some(offsets) => NeutralPoseCalibration::from_offsets(config.calibration.enabled, offsets),
@@ -234,6 +116,7 @@ fn build_calibration(config: &AppConfig) -> NeutralPoseCalibration {
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+ unvet_core::installation::check_installation(&env::current_exe()?)?;
  logging::init_logging("info");
 
  let config_path = env::args_os().nth(1).map(PathBuf::from).unwrap_or_else(default_config_path);
@@ -254,6 +137,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
  active_mapping.smoothing_alpha = active_mapping
   .smoothing_alpha
   .clamp(OUTPUT_EASING_ALPHA_MIN, OUTPUT_EASING_ALPHA_MAX);
+ let mut capture = unvet_config::NeutralCapture::default();
+ let mut view_mapper = unvet_config::ViewMapper::default();
  let mut frame_smoother = OutputFrameSmoother::new(active_mapping.smoothing_alpha);
  let mut frame_stabilizer = TrackingFrameStabilizer::new(config.input_filter.spike_rejection_enabled);
 
@@ -264,6 +149,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
  let no_frame_idle_timeout = Duration::from_millis(250);
  let reconnect_interval = Duration::from_secs(1);
  let mut last_frame_at = Instant::now();
+ let mut requested = false;
  let mut last_reconnect_attempt_at = Instant::now();
  let mut forced_idle_output = false;
 
@@ -284,9 +170,23 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
    last_reconnect_attempt_at = Instant::now();
   }
 
+  if capture.expire(Instant::now()) {
+   warn!("No stable neutral pose within 3 s. Calibration has not been saved.");
+  }
   if let Some(frame) = receiver.poll_frame() {
-   if config.calibration.enabled && config.calibration.capture_on_start && !config.calibration.calibrated && receiver.is_active() {
-    calibration.calibrate_from_frame(frame);
+   if !requested
+    && config.calibration.enabled
+    && config.calibration.capture_on_start
+    && !config.calibration.calibrated
+    && receiver.is_active()
+   {
+    capture.request(Instant::now());
+    requested = true;
+   }
+   if capture.update(Instant::now(), frame, config.input.source, &active_mapping, &mut calibration) {
+    frame_stabilizer.reset();
+    view_mapper.reset();
+    frame_smoother.reset();
     config.calibration.set_offsets(calibration.offsets());
     config.calibration.capture_on_start = false;
     config.save_to_path(&config_path)?;
@@ -294,8 +194,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
    }
 
    let stable_frame = frame_stabilizer.update(frame);
-   let calibrated_frame = calibration.apply(stable_frame);
-   let output_frame = build_output_frame(calibrated_frame, &active_mapping, config.input.source);
+   let frame_at = Instant::now();
+   let (output_frame, _) = view_mapper.map(
+    stable_frame,
+    &calibration,
+    &active_mapping,
+    config.input.source,
+    frame_at.duration_since(last_frame_at).as_secs_f32(),
+    &mut frame_smoother,
+   );
    let smoothed_output = if active_mapping.output_easing_enabled {
     frame_smoother.update(output_frame)
    } else {
@@ -306,7 +213,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     output_layer.apply(smoothed_output)?;
    }
 
-   last_frame_at = Instant::now();
+   last_frame_at = frame_at;
    forced_idle_output = false;
   } else if !forced_idle_output && last_frame_at.elapsed() >= no_frame_idle_timeout {
    // On temporary tracking loss, send an inactive frame once to avoid stuck output state.
@@ -323,6 +230,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 #[cfg(test)]
 mod tests {
  use super::*;
+ use unvet_config::{MappingConfig, MappingCurvePreset};
+ fn build_output_frame(f: TrackingFrame, m: &MappingConfig, s: InputSource) -> OutputFrame {
+  unvet_config::ViewMapper::default()
+   .map(
+    f,
+    &NeutralPoseCalibration::default(),
+    m,
+    s,
+    0.016,
+    &mut OutputFrameSmoother::new(m.smoothing_alpha),
+   )
+   .0
+ }
  use unvet_core::model::RawTrackingFrame;
 
  fn tracking_frame(yaw: f32, pitch: f32) -> TrackingFrame {

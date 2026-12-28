@@ -168,6 +168,7 @@ pub struct Ets2Backend {
  max_pitch_deg: f32,
  last_command: TruckSimCommand,
  writer: Option<FreeTrackWriter>,
+ isolated: bool,
 }
 
 impl Default for Ets2Backend {
@@ -180,11 +181,21 @@ impl Default for Ets2Backend {
    max_pitch_deg: FREETRACK_MAX_PITCH_DEG,
    last_command: TruckSimCommand::neutral(),
    writer: None,
+   isolated: false,
   }
  }
 }
 
 impl Ets2Backend {
+ /// Private FreeTrack mapping for host acceptance tests. Reconnects never use the game mapping.
+ #[cfg(windows)]
+ pub fn isolated() -> Self {
+  Self {
+   isolated: true,
+   ..Self::default()
+  }
+ }
+
  pub fn relative_headtracking() -> Self {
   Self {
    apply_response: false,
@@ -282,7 +293,7 @@ impl Ets2Backend {
 
  fn dispatch_command(&mut self, command: TruckSimCommand) -> AppResult<()> {
   if self.writer.is_none() {
-   self.writer = Some(FreeTrackWriter::connect()?);
+   self.writer = Some(FreeTrackWriter::connect(self.isolated)?);
   }
 
   let pose = self.command_to_freetrack_pose(command);
@@ -379,11 +390,53 @@ mod platform {
   game_id2: i32,
  }
 
+ // No heap pointer or mutex is shared with the probe. A slow process
+ // snapshot must not block either the pose producer or the game's reader.
+ #[derive(Default)]
+ struct Discovery {
+  pending: Option<std::sync::mpsc::Receiver<Option<i32>>>,
+  last_attempt: Option<std::time::Instant>,
+ }
+ impl Discovery {
+  fn poll(&mut self, now: std::time::Instant, scan: fn() -> Option<i32>) -> Option<i32> {
+   use std::sync::mpsc::{TryRecvError, channel};
+   if let Some(rx) = &self.pending {
+    let result = match rx.try_recv() {
+     Ok(id) => id,
+     Err(TryRecvError::Empty) => return None,
+     Err(TryRecvError::Disconnected) => None,
+    };
+    self.pending = None;
+    return result;
+   }
+   if self
+    .last_attempt
+    .is_some_and(|at| now.duration_since(at) < std::time::Duration::from_secs(1))
+   {
+    return None;
+   }
+   self.last_attempt = Some(now);
+   let (tx, rx) = channel();
+   if std::thread::Builder::new()
+    .name("unvet-game-id".into())
+    .spawn(move || {
+     let _ = tx.send(scan());
+    })
+    .is_ok()
+   {
+    self.pending = Some(rx);
+   }
+   None
+  }
+ }
+
  pub struct FreeTrackWriter {
   map_handle: *mut c_void,
   mutex_handle: *mut c_void,
   heap_ptr: *mut FreeTrackHeap,
   last_game_id: i32,
+  discovery: Discovery,
+  ignore_external_id: bool,
  }
 
  unsafe impl Send for FreeTrackWriter {}
@@ -438,8 +491,15 @@ mod platform {
  }
 
  impl FreeTrackWriter {
-  pub fn connect() -> AppResult<Self> {
-   let map_name = wide_null(FREETRACK_HEAP);
+  pub fn connect(isolated: bool) -> AppResult<Self> {
+   let name = |key: &str| {
+    if isolated {
+     wide_null(&format!("UNVET.probe.{}.{key}", std::process::id()))
+    } else {
+     wide_null(key)
+    }
+   };
+   let map_name = name(FREETRACK_HEAP);
    let map_handle = unsafe {
     CreateFileMappingW(
      INVALID_HANDLE_VALUE,
@@ -468,7 +528,7 @@ mod platform {
     )));
    }
 
-   let mutex_name = wide_null(FREETRACK_MUTEX);
+   let mutex_name = name(FREETRACK_MUTEX);
    let mutex_handle = unsafe { CreateMutexW(ptr::null(), 0, mutex_name.as_ptr()) };
    if mutex_handle.is_null() {
     let error_code = unsafe { GetLastError() };
@@ -486,10 +546,17 @@ mod platform {
     mutex_handle,
     heap_ptr: heap_view as *mut FreeTrackHeap,
     last_game_id: i32::MIN,
+    discovery: Discovery::default(),
+    ignore_external_id: isolated,
    })
   }
 
   pub fn write_pose(&mut self, pose: FreeTrackPose) -> AppResult<()> {
+   let inferred = if self.last_game_id == 0 {
+    self.discovery.poll(std::time::Instant::now(), infer_trucksim_game_id_platform)
+   } else {
+    None
+   };
    let wait = unsafe { WaitForSingleObject(self.mutex_handle, WAIT_LOCK_TIMEOUT_MS) };
    if wait != WAIT_OBJECT_0 && wait != WAIT_ABANDONED {
     if wait == WAIT_TIMEOUT {
@@ -536,7 +603,8 @@ mod platform {
 
     let mut game_id = heap.game_id;
     if game_id == 0 {
-     if let Some(inferred_game_id) = infer_trucksim_game_id_platform() {
+     // Exercise discovery in private probes, but never import a real game ID.
+     if let Some(inferred_game_id) = inferred.filter(|_| !self.ignore_external_id) {
       heap.game_id = inferred_game_id;
       game_id = inferred_game_id;
      }
@@ -554,8 +622,85 @@ mod platform {
 
     ReleaseMutex(self.mutex_handle);
    }
-
+   // A game-supplied ID wins even if a fallback scan was already running.
+   if self.last_game_id != 0 {
+    self.discovery.pending = None;
+   }
    Ok(())
+  }
+ }
+
+ #[cfg(test)]
+ mod discovery_tests {
+  use super::*;
+  use crate::{ATS_GAME_ID, ETS2_GAME_ID, Ets2Backend, TruckSimCommand};
+  use std::{
+   sync::mpsc,
+   time::{Duration, Instant},
+  };
+
+  #[test]
+  fn one_probe_in_flight_and_bounded_retry() {
+   let now = Instant::now();
+   let (tx, rx) = mpsc::channel();
+   let mut d = Discovery {
+    pending: Some(rx),
+    last_attempt: Some(now),
+   };
+   assert_eq!(d.poll(now, || None), None);
+   tx.send(None).unwrap();
+   assert_eq!(d.poll(now, || None), None);
+   assert_eq!(d.poll(now + Duration::from_millis(999), || None), None);
+   assert!(d.pending.is_none());
+   let next = now + Duration::from_secs(1);
+   assert_eq!(d.poll(next, || Some(ATS_GAME_ID)), None);
+   assert_eq!(
+    d.pending.take().unwrap().recv_timeout(Duration::from_secs(2)).unwrap(),
+    Some(ATS_GAME_ID)
+   );
+  }
+
+  #[test]
+  fn delayed_lookup_does_not_stall_pose_or_overwrite_game() {
+   // Only this test owns the private heap. Exercise fallback with controlled
+   // IDs without ever opening the system FreeTrack mapping.
+   let mut writer = FreeTrackWriter::connect(true).unwrap();
+   writer.ignore_external_id = false;
+   let mut cmd = TruckSimCommand::neutral();
+   cmd.camera_yaw = 0.5;
+   let pose = Ets2Backend::isolated().command_to_freetrack_pose(cmd);
+   writer.write_pose(pose).unwrap();
+   let (tx, rx) = mpsc::channel();
+   writer.discovery.pending = Some(rx);
+   for seq in 1..=60 {
+    writer.write_pose(pose).unwrap();
+    unsafe {
+     assert_eq!((*writer.heap_ptr).data.data_id, seq);
+     assert_eq!((*writer.heap_ptr).data.yaw, pose.yaw);
+    }
+   }
+   tx.send(Some(ETS2_GAME_ID)).unwrap();
+   writer.write_pose(pose).unwrap();
+   assert_eq!(writer.last_game_id, ETS2_GAME_ID);
+   unsafe {
+    (*writer.heap_ptr).game_id = 0;
+   }
+   writer.write_pose(pose).unwrap();
+   let (tx, rx) = mpsc::channel();
+   writer.discovery.pending = Some(rx);
+   tx.send(Some(ETS2_GAME_ID)).unwrap();
+   unsafe {
+    (*writer.heap_ptr).game_id = ATS_GAME_ID;
+   }
+   writer.write_pose(pose).unwrap();
+   assert_eq!(writer.last_game_id, ATS_GAME_ID);
+   writer.write_pose(pose).unwrap();
+   assert!(writer.discovery.pending.is_none());
+   unsafe {
+    assert_eq!((*writer.heap_ptr).game_id2, ATS_GAME_ID);
+    assert_eq!((*writer.heap_ptr).data.data_id, 1);
+    assert_eq!((*writer.heap_ptr).data.yaw, pose.yaw);
+   }
   }
  }
 
@@ -617,7 +762,7 @@ struct FreeTrackWriter;
 
 #[cfg(not(windows))]
 impl FreeTrackWriter {
- fn connect() -> AppResult<Self> {
+ fn connect(_isolated: bool) -> AppResult<Self> {
   Ok(Self)
  }
 

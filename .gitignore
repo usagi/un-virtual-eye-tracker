@@ -4,6 +4,7 @@
 /release-packages-check*/
 **/*.rs.bk
 Cargo.lock
+!/Cargo.lock
 
 # Local runtime artifacts
 /config/

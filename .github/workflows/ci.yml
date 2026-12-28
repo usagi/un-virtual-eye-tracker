@@ -11,6 +11,20 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  native:
+    name: Native Windows checks (published MIT theme)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify public input handling
+        run: python -B -X utf8 apps/native/test_release_check.py
+      - name: Exercise the native host with the pinned theme
+        run: python -B -X utf8 apps/native/ci/public.py
+
   rust:
     name: Rust Checks
     runs-on: windows-latest

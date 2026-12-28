@@ -1,8 +1,10 @@
 [workspace]
+exclude = ["vendor/unuit", "vendor/un-packagemanager", "vendor/unpm-build"]
 members = [
  "apps/desktop/src-tauri",
  "crates/unvet-cli",
  "crates/core",
+ "crates/application",
  "crates/config",
  "crates/input-ifacialmocap",
  "crates/input-unmf-z",
@@ -19,7 +21,7 @@ default-members = ["apps/desktop/src-tauri"]
 resolver = "2"
 
 [workspace.package]
-version = "2.1.0"
+version = "2.2.0-beta.1"
 edition = "2024"
 license = "MIT"
 authors = ["UNVET Contributors"]
@@ -30,5 +32,5 @@ thiserror = "2.0"
 toml = "0.8"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
-un-motion-frame = "1.1.0"
-un-motion-frame-zenoh = "1.1"
+un-motion-frame = { version = "=2.0.0" }
+un-motion-frame-zenoh = { version = "=2.0.0", features = ["local-pipe"] }

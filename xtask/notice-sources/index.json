@@ -1,0 +1,452 @@
+{
+  "https://github.com/ZettaScaleLabs/stabby/blob/c8b899579ac55eb2546de40a35267697b473ff57/": {
+    "files": {
+      "LICENSE": {
+        "file": "ZettaScaleLabs__stabby-c8b89957-LICENSE.txt",
+        "sha256": "c2942cbe794c1a9e56f1aac7e1b32021b3996736cc446d334aced159a5b35b51"
+      }
+    },
+    "packages": {
+      "stabby-abi@72.1.1": {
+        "integrity": "f7b54832a9a1f92a0e55e74a5c0332744426edc515bb3fbad82f10b874a87f0d",
+        "license": "EPL-2.0 OR Apache-2.0"
+      },
+      "stabby-macros@72.1.1": {
+        "integrity": "a768b1e51e4dbfa4fa52ae5c01241c0a41e2938fdffbb84add0c8238092f9091",
+        "license": "EPL-2.0 OR Apache-2.0"
+      },
+      "stabby@72.1.1": {
+        "integrity": "976399a0c48ea769ef7f5dc303bb88240ab8d84008647a6b2303eced3dab3945",
+        "license": "EPL-2.0 OR Apache-2.0"
+      }
+    }
+  },
+  "https://github.com/dropbox/rust-alloc-no-stdlib/blob/6032b6a9b20e03737135c55a0270ccffcc1438ef/": {
+    "files": {
+      "LICENSE": {
+        "file": "dropbox__rust-alloc-no-stdlib-6032b6a9-LICENSE.txt",
+        "sha256": "c0c56f26d9c051cac4d200c34c84e7ae9aaa853e01a982a1df08b09931e518ae"
+      }
+    },
+    "packages": {
+      "alloc-stdlib@0.2.2": {
+        "integrity": "94fb8275041c72129eb51b7d0322c29b8387a0386127718b096429201a5d6ece",
+        "license": "BSD-3-Clause"
+      }
+    }
+  },
+  "https://github.com/eclipse-zenoh/zenoh/blob/81c6c933b6e41d72a05f04c4442ef57717ddc72b/": {
+    "files": {
+      "LICENSE": {
+        "file": "eclipse-zenoh__zenoh-81c6c933-LICENSE.txt",
+        "sha256": "01a44774f7b1a453595c7c6d7f7308284ba6a1059dc49e14dad6647e1d44a338"
+      },
+      "NOTICE.md": {
+        "file": "eclipse-zenoh__zenoh-81c6c933-NOTICE.md.txt",
+        "sha256": "02e4bf9ebd5cd19d726e8158659b60caf2c0e5077a2d330d41e506f50570f3b1"
+      }
+    },
+    "packages": {
+      "zenoh-buffers@1.9.0": {
+        "integrity": "e89c9e2427102e8efd533716f0935389a3900a818e7334004dd647ac0bd029dc",
+        "license": "EPL-2.0 OR Apache-2.0"
+      },
+      "zenoh-codec@1.9.0": {
+        "integrity": "31930531a8e387160bc3680c6d62f80a201020cf4d8aa36bd46988b425a66306",
+        "license": "EPL-2.0 OR Apache-2.0"
+      },
+      "zenoh-collections@1.9.0": {
+        "integrity": "6fc5195efe3ad44786275f559bbd6f13c6612470e9706c9a9a8b5b47388d51e1",
+        "license": "EPL-2.0 OR Apache-2.0"
+      },
+      "zenoh-config@1.9.0": {
+        "integrity": "e8672f4eaf88fd486f0503c59d19edfc25e7dd689bccd90d3cb731a5f627e0df",
+        "license": "EPL-2.0 OR Apache-2.0"
+      },
+      "zenoh-core@1.9.0": {
+        "integrity": "1525319e4d9ef2af54fc9c74abf419236e32e6535081339321f3f55e2f34ce2f",
+        "license": "EPL-2.0 OR Apache-2.0"
+      },
+      "zenoh-crypto@1.9.0": {
+        "integrity": "44b80a042fc71419fc4952a90c9cbcfb323c0ced048125d8b44fd362f184045f",
+        "license": "EPL-2.0 OR Apache-2.0"
+      },
+      "zenoh-keyexpr@1.9.0": {
+        "integrity": "80f04c82f0728f6704a1a397a04b38de5b2fd5a9a886a232cf650c9af294ba5d",
+        "license": "EPL-2.0 OR Apache-2.0"
+      },
+      "zenoh-link-commons@1.9.0": {
+        "integrity": "8dc91a5163793f842b4b016b2d50640db5a3533370348eb796e7078c576e87cf",
+        "license": "EPL-2.0 OR Apache-2.0"
+      },
+      "zenoh-link-quic_datagram@1.9.0": {
+        "integrity": "e81b15df31a3d0ddde9a4fb3fbc928e9a2a6d6a4de38bcf55badd3a5208947a4",
+        "license": "EPL-2.0 OR Apache-2.0"
+      },
+      "zenoh-link-tcp@1.9.0": {
+        "integrity": "4e912ac36902173dfc295317e001dc630e5ac9a70c2780f2d2eac500b205a700",
+        "license": "EPL-2.0 OR Apache-2.0"
+      },
+      "zenoh-link-udp@1.9.0": {
+        "integrity": "ca106ca8c3b7625e7071b9d7408955726e994c8f35fd68e00de8ac58b185d52d",
+        "license": "EPL-2.0 OR Apache-2.0"
+      },
+      "zenoh-link@1.9.0": {
+        "integrity": "a71103cfe96a851ef5ff781d64dda95c70e70208f74e186d6d294ba21e89cc64",
+        "license": "EPL-2.0 OR Apache-2.0"
+      },
+      "zenoh-macros@1.9.0": {
+        "integrity": "9310b02a8f6dc4bd04d9ce6b318b9d00182aeeeeca60410003307d63a2569a3f",
+        "license": "EPL-2.0 OR Apache-2.0"
+      },
+      "zenoh-plugin-trait@1.9.0": {
+        "integrity": "e235815d14b22448aa1db948560328761530932fa7a2f9a3c14853b3f0267941",
+        "license": "EPL-2.0 OR Apache-2.0"
+      },
+      "zenoh-protocol@1.9.0": {
+        "integrity": "eeab45020bbecc077f14f06ee8f5aee65ce760af72481e663cac58b5dbfa66dd",
+        "license": "EPL-2.0 OR Apache-2.0"
+      },
+      "zenoh-result@1.9.0": {
+        "integrity": "cca8e65b08f211833fe31cf38d73a48c6e1d6d900914e1ddd8cb176b3355b75b",
+        "license": "EPL-2.0 OR Apache-2.0"
+      },
+      "zenoh-runtime@1.9.0": {
+        "integrity": "dd3d0c1558f909c9a74bde5e398c5733f81eb954818451baac2a6c09f48d6a5e",
+        "license": "EPL-2.0 OR Apache-2.0"
+      },
+      "zenoh-sync@1.9.0": {
+        "integrity": "9588f87db82b414a3e73d13312026be826332f53d270966e3e19f77f7fa1f06d",
+        "license": "EPL-2.0 OR Apache-2.0"
+      },
+      "zenoh-task@1.9.0": {
+        "integrity": "1e2ac601598a27152b366ba1c6825216f01f77bb898f719b7752099a3594ce72",
+        "license": "EPL-2.0 OR Apache-2.0"
+      },
+      "zenoh-transport@1.9.0": {
+        "integrity": "80800c4adc26dbe81418735068541cf39820a95ec988114f04dd014775ba7c97",
+        "license": "EPL-2.0 OR Apache-2.0"
+      },
+      "zenoh-util@1.9.0": {
+        "integrity": "1b10369df18a781a3e675c9a2cbf54adb44c9dc2a376c1014c5e488410df2179",
+        "license": "EPL-2.0 OR Apache-2.0"
+      },
+      "zenoh@1.9.0": {
+        "integrity": "85e22d7002ac149ef17fe400bb40a267ebbba40a83413bab03da7762256fa94e",
+        "license": "EPL-2.0 OR Apache-2.0"
+      }
+    }
+  },
+  "https://github.com/evanw/esbuild/blob/d7fd1ad35715cda76eb33343b7c07b275e402a2e/": {
+    "files": {
+      "LICENSE.md": {
+        "file": "evanw__esbuild-d7fd1ad3-LICENSE.md.txt",
+        "sha256": "b40ec5baec7bb34fa5b1c09521fa3cd52d5fad7adafed74932a2010d3612a681"
+      }
+    },
+    "packages": {
+      "@esbuild/win32-x64@0.19.12": {
+        "integrity": "sha512-T1QyPSDCyMXaO3pzBkF96E8xMkiRYbUEZADd29SyPGabqxMViNoii+NcK7eWJAEoU6RZyEm5lVSIjTmcdoB9HA==",
+        "license": "MIT"
+      }
+    }
+  },
+  "https://github.com/harfbuzz/harfrust/blob/efdae3142ab76a2f1524d72cff9e3dfdc5afd7ca/": {
+    "files": {
+      "LICENSE": {
+        "file": "harfbuzz__harfrust-efdae314-LICENSE.txt",
+        "sha256": "3a7c3f0b887abb7c638faf022d29257418458614c6724b120ceeffb279f9c7d2"
+      }
+    },
+    "packages": {
+      "harfrust@0.5.2": {
+        "integrity": "9da2e5ae821f6e96664977bf974d6d6a2d6682f9ccee23e62ec1d134246845f9",
+        "license": "MIT"
+      }
+    }
+  },
+  "https://github.com/longbridge/rust-i18n/blob/a931914a1c1f9853f8d0251b49b4accbc4cbde55/": {
+    "files": {
+      "LICENSE": {
+        "file": "longbridge__rust-i18n-a931914a-LICENSE.txt",
+        "sha256": "d6fde6c28ecbccfc7f6d97c0badbb14bbea2cc8f5e81a8c1537204bdfed9a6d5"
+      }
+    },
+    "packages": {
+      "rust-i18n-macro@4.0.0": {
+        "integrity": "51fe5295763b358606f7ca26a564e20f4469775a57ec1f09431249a33849ff52",
+        "license": "MIT"
+      },
+      "rust-i18n-support@4.0.0": {
+        "integrity": "69bcc115c8eea2803aa3d85362e339776f4988a0349f2f475af572e497443f6f",
+        "license": "MIT"
+      }
+    }
+  },
+  "https://github.com/open-i18n/rust-unic/blob/5878605364af97a3358368a6eaef02104af2e016/": {
+    "files": {
+      "COPYRIGHT.md": {
+        "file": "open-i18n__rust-unic-58786053-COPYRIGHT.md.txt",
+        "sha256": "f5c342c49f3ac804f3e8e7bb62a8040a44c50d47bb36902b1abd13f66a1adf8b"
+      },
+      "LICENSE-APACHE": {
+        "file": "rusticata__asn1-rs-a20e5f73-LICENSE-APACHE.txt",
+        "sha256": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2"
+      },
+      "LICENSE-MIT": {
+        "file": "open-i18n__rust-unic-58786053-LICENSE-MIT.txt",
+        "sha256": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3"
+      }
+    },
+    "packages": {
+      "unic-char-property@0.9.0": {
+        "integrity": "a8c57a407d9b6fa02b4795eb81c5b6652060a15a7903ea981f3d723e6c0be221",
+        "license": "MIT/Apache-2.0"
+      },
+      "unic-char-range@0.9.0": {
+        "integrity": "0398022d5f700414f6b899e10b8348231abf9173fa93144cbc1a43b9793c1fbc",
+        "license": "MIT/Apache-2.0"
+      },
+      "unic-common@0.9.0": {
+        "integrity": "80d7ff825a6a654ee85a63e80f92f054f904f21e7d12da4e22f9834a4aaa35bc",
+        "license": "MIT/Apache-2.0"
+      },
+      "unic-ucd-version@0.9.0": {
+        "integrity": "96bd2f2237fe450fcd0a1d2f5f4e91711124f7857ba2e964247776ebeeb7b0c4",
+        "license": "MIT/Apache-2.0"
+      }
+    }
+  },
+  "https://github.com/open-i18n/rust-unic/blob/8a6ce83063d90b91ae2ce59eddb803edd393fca9/": {
+    "files": {
+      "COPYRIGHT.md": {
+        "file": "open-i18n__rust-unic-58786053-COPYRIGHT.md.txt",
+        "sha256": "f5c342c49f3ac804f3e8e7bb62a8040a44c50d47bb36902b1abd13f66a1adf8b"
+      },
+      "LICENSE-APACHE": {
+        "file": "rusticata__asn1-rs-a20e5f73-LICENSE-APACHE.txt",
+        "sha256": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2"
+      },
+      "LICENSE-MIT": {
+        "file": "open-i18n__rust-unic-58786053-LICENSE-MIT.txt",
+        "sha256": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3"
+      }
+    },
+    "packages": {
+      "unic-ucd-ident@0.9.0": {
+        "integrity": "e230a37c0381caa9219d67cf063aa3a375ffed5bf541a452db16e744bdab6987",
+        "license": "MIT/Apache-2.0"
+      }
+    }
+  },
+  "https://github.com/pseitz/lz4_flex/blob/a122673bf8349dc5554551ad24a7280dbd60caca/": {
+    "files": {
+      "LICENSE": {
+        "file": "pseitz__lz4_flex-a122673b-LICENSE.txt",
+        "sha256": "0982c33390159842ecce8e9d6ce2e5e39961fe0e0ffbb2eec39c9ba46db6db10"
+      }
+    },
+    "packages": {
+      "lz4_flex@0.10.0": {
+        "integrity": "8b8c72594ac26bfd34f2d99dfced2edfaddfe8a476e3ff2ca0eb293d925c4f83",
+        "license": "MIT"
+      }
+    }
+  },
+  "https://github.com/rusticata/asn1-rs/blob/a20e5f7319c896737ad0f2557037817b91ad854f/": {
+    "files": {
+      "LICENSE-APACHE": {
+        "file": "rusticata__asn1-rs-a20e5f73-LICENSE-APACHE.txt",
+        "sha256": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2"
+      },
+      "LICENSE-MIT": {
+        "file": "rusticata__asn1-rs-a20e5f73-LICENSE-MIT.txt",
+        "sha256": "a5c61b93b6ee1d104af9920cf020ff3c7efe818e31fe562c72261847a728f513"
+      }
+    },
+    "packages": {
+      "asn1-rs-impl@0.2.0": {
+        "integrity": "7b18050c2cd6fe86c3a76584ef5e0baf286d038cda203eb6223df2cc413565f7",
+        "license": "MIT/Apache-2.0"
+      }
+    }
+  },
+  "https://github.com/servo/html5ever/blob/0e4e125b8672abad4ff14d1e0043d3be9305af6a/": {
+    "files": {
+      "COPYRIGHT": {
+        "file": "servo__html5ever-0e4e125b-COPYRIGHT.txt",
+        "sha256": "c6b91503fc0a9852e688b56eef715dba9a1ab4b074e86875af2471ce0163b2e5"
+      },
+      "LICENSE-APACHE": {
+        "file": "rusticata__asn1-rs-a20e5f73-LICENSE-APACHE.txt",
+        "sha256": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2"
+      },
+      "LICENSE-MIT": {
+        "file": "servo__html5ever-0e4e125b-LICENSE-MIT.txt",
+        "sha256": "86dd7f026f916daf7511e39951ad8ea8cf55a8db67ae64060dacf829761c18f3"
+      }
+    },
+    "packages": {
+      "match_token@0.1.0": {
+        "integrity": "88a9689d8d44bf9964484516275f5cd4c9b59457a6940c1d5d0ecbb94510a36b",
+        "license": "MIT OR Apache-2.0"
+      }
+    }
+  },
+  "https://github.com/servo/servo/blob/e82d7868d999d84f6d59719e4c397e5252aecb85/": {
+    "files": {
+      "LICENSE": {
+        "file": "servo__servo-e82d7868-LICENSE.txt",
+        "sha256": "1af2d2b02d9c86030d29ed77117ca7a1b0e4b6ff35bcf8eeb124867d0f5cb59e"
+      }
+    },
+    "packages": {
+      "selectors@0.24.0": {
+        "integrity": "0c37578180969d00692904465fb7f6b3d50b9a2b952b87c23d0e2e5cb5013416",
+        "license": "MPL-2.0"
+      }
+    }
+  },
+  "https://github.com/sfackler/rust-phf/blob/3cc6f05cb07933af4cf886645d1170bdcb306b6b/": {
+    "files": {
+      "LICENSE": {
+        "file": "sfackler__rust-phf-bed01538-LICENSE.txt",
+        "sha256": "d8870d5e2ab20fc50915b711c5aa7588131c9abcc1bcb980da1efd7486522a46"
+      }
+    },
+    "packages": {
+      "phf_macros@0.10.0": {
+        "integrity": "58fdf3184dd560f160dd73922bea2d5cd6e8f064bf4b13110abd81b03697b4e0",
+        "license": "MIT"
+      }
+    }
+  },
+  "https://github.com/sfackler/rust-phf/blob/3ea14b2166553ad6e7b9afe7244144f5d661b6c6/": {
+    "files": {
+      "LICENSE": {
+        "file": "sfackler__rust-phf-bed01538-LICENSE.txt",
+        "sha256": "d8870d5e2ab20fc50915b711c5aa7588131c9abcc1bcb980da1efd7486522a46"
+      }
+    },
+    "packages": {
+      "phf_generator@0.10.0": {
+        "integrity": "5d5285893bb5eb82e6aaf5d59ee909a06a16737a8970984dd7746ba9283498d6",
+        "license": "MIT"
+      },
+      "phf_shared@0.10.0": {
+        "integrity": "b6796ad771acdc0123d2a88dc428b5e38ef24456743ddb1744ed628f9815c096",
+        "license": "MIT"
+      }
+    }
+  },
+  "https://github.com/sfackler/rust-phf/blob/81c7cc5b48649108428671d3b8ad151f6fbdb359/": {
+    "files": {
+      "LICENSE": {
+        "file": "sfackler__rust-phf-bed01538-LICENSE.txt",
+        "sha256": "d8870d5e2ab20fc50915b711c5aa7588131c9abcc1bcb980da1efd7486522a46"
+      }
+    },
+    "packages": {
+      "phf@0.8.0": {
+        "integrity": "3dfb61232e34fcb633f43d12c58f83c1df82962dcdfa565a4e866ffc17dafe12",
+        "license": "MIT"
+      },
+      "phf_shared@0.8.0": {
+        "integrity": "c00cf8b9eafe68dde5e9eaa2cef8ee84a9336a47d566ec55ca16589633b65af7",
+        "license": "MIT"
+      }
+    }
+  },
+  "https://github.com/sfackler/rust-phf/blob/bed01538ae576876f11189d541875d228acef9e8/": {
+    "files": {
+      "LICENSE": {
+        "file": "sfackler__rust-phf-bed01538-LICENSE.txt",
+        "sha256": "d8870d5e2ab20fc50915b711c5aa7588131c9abcc1bcb980da1efd7486522a46"
+      }
+    },
+    "packages": {
+      "phf@0.10.1": {
+        "integrity": "fabbf1ead8a5bcbc20f5f8b939ee3f5b0f6f281b6ad3468b84656b658b455259",
+        "license": "MIT"
+      }
+    }
+  },
+  "https://github.com/usagi/un-common/blob/abba421bf89204fa7b4f3b8b7776541856b4bd0c/": {
+    "files": {
+      "LICENSE": {
+        "file": "usagi__un-common-eceb0154-LICENSE.txt",
+        "sha256": "e4f63b890eb0d722bbe70e6db941ec0e125d4b837cda8f0a5160d3918f8aaf9f"
+      }
+    },
+    "packages": {
+      "un-i18n@0.1.0": {
+        "integrity": "git+https://github.com/usagi/un-common.git?branch=main#abba421bf89204fa7b4f3b8b7776541856b4bd0c",
+        "license": "MIT"
+      }
+    }
+  },
+  "https://github.com/usagi/un-common/blob/eceb0154ff5e37cad618a9c367716f01fb2fa176/": {
+    "files": {
+      "LICENSE": {
+        "file": "usagi__un-common-eceb0154-LICENSE.txt",
+        "sha256": "e4f63b890eb0d722bbe70e6db941ec0e125d4b837cda8f0a5160d3918f8aaf9f"
+      }
+    },
+    "packages": {
+      "@usagi.network/un-i18n-svelte@0.1.0": {
+        "integrity": "sha512-Or24VfnKcIfhKBkeM49GP4CKtHj3n+vSGdbOYHhkGfBdI9ohQmwD4ZXuNtCKT+9O+q0QiNW6Bu9n5KRoktLYZA==",
+        "license": "MIT"
+      }
+    }
+  },
+  "https://github.com/usagi/un-motion-frame/blob/d51db304d4aee502d22d7cb26f157011f57e6dfa/": {
+    "files": {
+      "LICENSE": {
+        "file": "usagi__un-motion-frame-63d04b0b-LICENSE.txt",
+        "sha256": "efac2d50f6d6b5c712ac2a8b08b624e3c40525a88a4f366a5d96001bdf635222"
+      }
+    },
+    "packages": {
+      "un-motion-frame@2.0.0-draft.1": {
+        "integrity": "git+https://github.com/usagi/un-motion-frame?rev=d51db304d4aee502d22d7cb26f157011f57e6dfa#d51db304d4aee502d22d7cb26f157011f57e6dfa",
+        "license": "MIT"
+      },
+      "un-motion-frame-zenoh@2.0.0-draft.1": {
+        "integrity": "git+https://github.com/usagi/un-motion-frame?rev=d51db304d4aee502d22d7cb26f157011f57e6dfa#d51db304d4aee502d22d7cb26f157011f57e6dfa",
+        "license": "MIT"
+      }
+    }
+  },
+  "https://github.com/wravery/webview2-rs/blob/b74dc5e2b394044bea5191052868ce7a106c202c/": {
+    "files": {
+      "LICENSE": {
+        "file": "wravery__webview2-rs-b74dc5e2-LICENSE.txt",
+        "sha256": "0dcf41516e608bbcb6cdc5229feb7b86fe4a643b85e7df251133c93408fdac73"
+      }
+    },
+    "packages": {
+      "webview2-com-sys@0.38.2": {
+        "integrity": "381336cfffd772377d291702245447a5251a2ffa5bad679c99e61bc48bacbf9c",
+        "license": "MIT"
+      },
+      "webview2-com@0.38.2": {
+        "integrity": "7130243a7a5b33c54a444e54842e6a9e133de08b5ad7b5861cd8ed9a6a5bc96a",
+        "license": "MIT"
+      }
+    }
+  },
+  "https://github.com/wravery/webview2-rs/blob/dffa41a8a46d3f5565eefbff2de57d38d399f158/": {
+    "files": {
+      "LICENSE": {
+        "file": "wravery__webview2-rs-b74dc5e2-LICENSE.txt",
+        "sha256": "0dcf41516e608bbcb6cdc5229feb7b86fe4a643b85e7df251133c93408fdac73"
+      }
+    },
+    "packages": {
+      "webview2-com-macros@0.8.1": {
+        "integrity": "67a921c1b6914c367b2b823cd4cde6f96beec77d30a939c8199bb377cf9b9b54",
+        "license": "MIT"
+      }
+    }
+  }
+}
