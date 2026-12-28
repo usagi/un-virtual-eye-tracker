@@ -1,0 +1,45 @@
+schema = 1
+id = "unvet"
+name = "U.N. Virtual Eye Tracker"
+
+[summary]
+ja = "顔の向きと視線でゲームの視点を操作"
+en = "Control the in-game camera with head and eye tracking."
+
+[description]
+ja = "Webカメラと U.N. Motion などのトラッカーを組み合わせて、ETS2・ATS の視点を操作できます。ドライビングモードでは、少ない首振りでミラーを確認し、自然に正面へ戻せます。日本語と英語に対応しています。"
+en = "Use a webcam with U.N. Motion or another compatible tracker to control the view in ETS2 and ATS. Driving Mode makes it easy to check mirrors with small head movements and return to center naturally. English and Japanese UI."
+
+[platform.windows-x86_64]
+package-schema = 2
+directory = "UNVET"
+executable = "unvet.exe"
+files = [
+  "unvet.exe",
+  "unvet-cli.exe",
+  "NPClient.dll",
+  "NPClient64.dll",
+  "TrackIR.exe",
+  "unvet-uninstall-compatible-layers.exe",
+  "LICENSE",
+  "README.md",
+  "THIRD_PARTY_NOTICES.md",
+]
+
+[[media]]
+role = "icon"
+path = "images/icon.png"
+sha256 = "76d0f692a6464fb75c848d8dd218e1f1ce133d28cbe3d10544e444758ffccb20"
+credit = "Copyright (c) 2026 UNVET Contributors"
+license = "UNVET permits UNPM to retrieve, cache and display scaled copies and the official USAGI.NETWORK website to reproduce and scale this image. Existing permissions remain in effect."
+usage = ["unpm-cache-display-resize", "official-web-republish-resize"]
+alt = { ja = "UNVET アイコン", en = "UNVET icon" }
+
+[[media]]
+role = "screenshot"
+path = "docs/releases/2.2.0/cockpit.png"
+sha256 = "ee03cfbd264b7739c431c08988e1eec0608faf2edefdcd07c1adc2421cf81f09"
+credit = "Copyright (c) 2026 UNVET Contributors"
+license = "UNVET permits UNPM to retrieve, cache and display scaled copies and the official USAGI.NETWORK website to reproduce and scale this image. Existing permissions remain in effect."
+usage = ["unpm-cache-display-resize", "official-web-republish-resize"]
+alt = { ja = "UNVET 2.2.0 の運転席。左に視点モニター、右に感度や視点保持の調整欄", en = "UNVET 2.2.0 cockpit with the view monitor on the left and sensitivity and hold controls on the right" }
