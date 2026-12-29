@@ -8,7 +8,7 @@
 2. **Center your view**: Look at the middle of the screen and press **Auto center**.
 3. **Send to the game**: While parked, press **Allow game output**. Output starts stopped every time.
 
-**Trying the beta** — Close the current app, back up your settings and install the beta in a separate folder. To go back, close the beta and use the previous version with the settings you backed up.
+**Before updating** — Close the app and back up your settings. To go back, restore the previous version and its matching settings.
 
 When in doubt, look for the **gold button**. Only the next step you need is gold.
 

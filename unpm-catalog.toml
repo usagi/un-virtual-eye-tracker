@@ -38,7 +38,7 @@ alt = { ja = "UNVET アイコン", en = "UNVET icon" }
 [[media]]
 role = "screenshot"
 path = "docs/releases/2.2.0/cockpit.png"
-sha256 = "ee03cfbd264b7739c431c08988e1eec0608faf2edefdcd07c1adc2421cf81f09"
+sha256 = "c235abbdaaf3cc0dedb43210d49c4c438667f17a8b66e10413cf3cbc05d15f40"
 credit = "Copyright (c) 2026 UNVET Contributors"
 license = "UNVET permits UNPM to retrieve, cache and display scaled copies and the official USAGI.NETWORK website to reproduce and scale this image. Existing permissions remain in effect."
 usage = ["unpm-cache-display-resize", "official-web-republish-resize"]

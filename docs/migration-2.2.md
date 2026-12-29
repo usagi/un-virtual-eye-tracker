@@ -1,6 +1,6 @@
 # 2.1.0 の設定をそのまま使って更新する
 
-**ゲームと UNVET を終了してから、[単独版の U.N. Package Manager（UNPM）2.10.0](https://github.com/usagi/un-packagemanager/releases/download/2.10.0/un-packagemanager-2.10.0-windows-x86_64.zip) を開きます。** UNPM の ZIP は今の UNVET フォルダーとは別の場所に展開し、`un-packagemanager.exe` を起動してください。
+**ゲームと UNVET を終了してから、[単独版の U.N. Package Manager（UNPM）2.12.1](https://github.com/usagi/un-packagemanager/releases/download/2.12.1/un-packagemanager-2.12.1-windows-x86_64.zip) を開きます。** UNPM の ZIP は今の UNVET フォルダーとは別の場所に展開し、`un-packagemanager.exe` を起動してください。
 
 1. 「設定」を開き、「フォルダーから加える」の「選ぶ」を押します。
 2. いつもの旧版（`unvet-desktop.exe`）が入っているフォルダーを選びます。

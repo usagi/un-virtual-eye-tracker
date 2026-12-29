@@ -18,7 +18,7 @@
 
 運転席の右上で「ドライビング」を選びます。今までの首と目の配分を使うときは「通常の合成」に戻せます。
 
-![基本タブと、左下の正面合わせ、右上のゲーム送信許可](cockpit.png)
+![基本タブと、左下の正面合わせ、右上の送信を許可](cockpit.png)
 
 | こうしたいとき | 調整する項目 |
 |---|---|
@@ -49,10 +49,22 @@
 ## いつもの操作はどこへ？
 
 - 日常の調整は「運転席」、入力先や出力方法の設定は「アプリ設定」にまとまっています。
-- 起動時はゲームへの送信が停止しています。入力を確認して「ゲーム送信許可」を押してください。VMC 転送は独立しています。
+- 起動時はゲームへの送信が停止しています。入力を確認して「送信を許可」を押してください。VMC 転送は独立しています。
 - 次回の更新は「アプリ情報・更新」から同梱の UNPM を開けます。ゲームが DLL を使用しているときは、ゲームを終了してから再確認してください。
 - 更新中に PC や UNPM が停止しても、同じ Windows ユーザーで単独版 UNPM を開くと自動復旧を試みます。
 
 [更新手順と、更新が止まったときの対処](../../migration-2.2.md)
 
 *画像は 2.2.0 の画面です。視点保持の例は試験用の入力を再生したもので、ゲームへの送信は停止しています。*
+
+## β.1 をお使いの方へ
+
+操作画面の共通部品と、同梱する UNPM を更新しました。旧 UNMF/Z から移る場合は U.N. Motion も更新し、同じ PC で動きの名前をそろえてください。
+
+## Check the mirror without losing sight of the screen
+
+With Driving Mode, turn your head toward the mirror, then look back at the screen with your eyes. Face forward to release the hold. Start your tracker and UNVET before ETS2 or ATS. Center while parked, then enable game output. Output starts off every time.
+
+![Right mirror hold with game output off](hold-en.png)
+
+Coming from 2.1.0? Back up your folder and select it in standalone UNPM to migrate. Since beta.1, the UI framework and bundled manager have been updated. Update both ends of legacy UNMF/Z connections. To roll back, quit the game and restore the previous version with its matching settings.

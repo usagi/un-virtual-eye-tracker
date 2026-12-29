@@ -6,7 +6,7 @@ Windows x64 · English and Japanese UI · Built in Rust
 
 [日本語](README.md) · [User manual](docs/manual.en.md) · [Download the latest Windows release](https://github.com/usagi/un-virtual-eye-tracker/releases/latest) · [Release history](https://github.com/usagi/un-virtual-eye-tracker/releases)
 
-![UNVET 2.2.0 driving cockpit showing a rightward view held at 56% while the eyes turn left](docs/releases/2.2.0/hold.png)
+![UNVET 2.2.0 driving cockpit showing a rightward view held at 56% while the eyes turn left](docs/releases/2.2.0/hold-en.png)
 
 In this simulated input replay, your head turns **22° right** (yellow), your eyes turn **24° left** (blue) and the simulated view stays **56% right** (green). Game output is off. Turn your head back to center to release the hold.
 
@@ -22,7 +22,7 @@ To switch languages, open **App settings → General → Language** (アプリ�
 4. Start the game. While parked, face the center of the screen and press the shortcut shown under **Auto center**. Look at the crosshair until centering is confirmed, then choose **Allow game output**.
 5. Look at the dashboard with just your eyes, turn your head to check a mirror, then face forward. Save the settings you like. Game output starts off each time.
 
-**Upgrading from 2.1.0** — Close the game and UNVET. Open [standalone U.N. Package Manager for Windows x64](https://github.com/usagi/un-packagemanager/releases/download/2.10.0/un-packagemanager-2.10.0-windows-x86_64.zip), select **Choose** next to **Add from a folder** in **Settings**, pick the folder containing `unvet-desktop.exe`, confirm the version and path, then choose the backup and migration action. Keep your existing configuration in place. [Illustrated changes](docs/releases/2.2.0/README.md) · [Migration and recovery in Japanese](docs/migration-2.2.md)
+**Upgrading from 2.1.0** — Close the game and UNVET. Open [standalone U.N. Package Manager for Windows x64](https://github.com/usagi/un-packagemanager/releases/download/2.12.1/un-packagemanager-2.12.1-windows-x86_64.zip), select **Choose** next to **Add from a folder** in **Settings**, pick the folder containing `unvet-desktop.exe`, confirm the version and path, then choose the backup and migration action. Keep your existing configuration in place. [Illustrated changes](docs/releases/2.2.0/README.md) · [Migration and recovery in Japanese](docs/migration-2.2.md)
 
 ## Tune the view
 
