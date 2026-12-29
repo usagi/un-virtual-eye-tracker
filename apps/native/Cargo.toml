@@ -17,7 +17,7 @@ un-packagemanager = "=2.3.0"
 unuit = { version = "=2.1.0", features = ["widgets", "input", "layout"] }
 unuit-canvas = { version = "=3.1.0", features = ["expressive"] }
 unuit-text = { version = "=2.1.0", features = ["ellipsis", "kinsoku"] }
-unuit-ui = { version = "=4.2.0", features = ["forms", "clipboard", "i18n", "routing", "expressive"] }
+unuit-ui = { version = "=4.3.0", features = ["forms", "clipboard", "i18n", "routing", "expressive"] }
 unvet-application = { path = "../../crates/application" }
 unvet-config = { path = "../../crates/config" }
 

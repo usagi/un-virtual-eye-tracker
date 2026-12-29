@@ -42,9 +42,9 @@ TOOLKIT_VERSIONS = {
     "unuit-d2d": "2.0.0",
     "unuit-line": "2.1.0",
     "unuit-text": "2.1.0",
-    "unuit-ui": "4.2.0",
+    "unuit-ui": "4.3.0",
 }
-TOOLKIT_NOTICE = "UN-UIT 4.2.0 and un-artdesign-theme 0.4.0 (MIT)"
+TOOLKIT_NOTICE = "UN-UIT 4.3.0 and un-artdesign-theme 0.4.0 (MIT)"
 REGISTRY = "registry+https://github.com/rust-lang/crates.io-index"
 
 
