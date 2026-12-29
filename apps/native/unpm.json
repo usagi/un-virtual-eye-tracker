@@ -1,8 +1,8 @@
 {
-  "version": "2.10.0",
-  "sha256": "8c9d48268dd68e49c8d6e9a02e3680c4acc40c2b0c6bba11c07ecf133015a27e",
-  "notices_sha256": "af064154e3427b5f6957478df3014fc48ac6c85009321160941d04f5e412029b",
+  "version": "2.12.1",
+  "sha256": "71008e3dcf40fab273880e9ce6533ad38c9523f875e356a7bef41cca233d2b6d",
+  "notices_sha256": "52bef8f8313ed465230b55f4c6a078f58c35e07f0e20e98c84a1a7ea74fa11bf",
   "sdk_version": "2.3.0",
   "build_version": "2.1.1",
-  "zip_sha256": "46c800ff33f24151ac3ddf518a77950ea0060b42e5c9739fc1aa02c93d44afac"
+  "zip_sha256": "2b97a6c44e5dbb248fa455b08c83cedc2db675f838747817bde0a431a57f529e"
 }

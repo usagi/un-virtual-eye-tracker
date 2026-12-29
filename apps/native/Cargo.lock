@@ -2809,7 +2809,7 @@ dependencies = [
 
 [[package]]
 name = "unvet-application"
-version = "2.2.0-beta.1"
+version = "2.2.0"
 dependencies = [
  "libc",
  "log",
@@ -2827,7 +2827,7 @@ dependencies = [
 
 [[package]]
 name = "unvet-config"
-version = "2.2.0-beta.1"
+version = "2.2.0"
 dependencies = [
  "serde",
  "toml",
@@ -2836,7 +2836,7 @@ dependencies = [
 
 [[package]]
 name = "unvet-core"
-version = "2.2.0-beta.1"
+version = "2.2.0"
 dependencies = [
  "thiserror 2.0.21",
  "tracing",
@@ -2845,14 +2845,14 @@ dependencies = [
 
 [[package]]
 name = "unvet-input-ifacialmocap"
-version = "2.2.0-beta.1"
+version = "2.2.0"
 dependencies = [
  "unvet-core",
 ]
 
 [[package]]
 name = "unvet-input-unmf-z"
-version = "2.2.0-beta.1"
+version = "2.2.0"
 dependencies = [
  "glam 0.27.0",
  "un-motion-frame",
@@ -2864,7 +2864,7 @@ dependencies = [
 
 [[package]]
 name = "unvet-input-vmc-osc"
-version = "2.2.0-beta.1"
+version = "2.2.0"
 dependencies = [
  "glam 0.30.10",
  "rosc",
@@ -2884,7 +2884,7 @@ dependencies = [
 
 [[package]]
 name = "unvet-native"
-version = "2.2.0-beta.1"
+version = "2.2.0"
 dependencies = [
  "log",
  "png",
@@ -2914,7 +2914,7 @@ dependencies = [
 
 [[package]]
 name = "unvet-output"
-version = "2.2.0-beta.1"
+version = "2.2.0"
 dependencies = [
  "unvet-config",
  "unvet-core",
@@ -2926,28 +2926,28 @@ dependencies = [
 
 [[package]]
 name = "unvet-output-ets2"
-version = "2.2.0-beta.1"
+version = "2.2.0"
 dependencies = [
  "unvet-core",
 ]
 
 [[package]]
 name = "unvet-output-keyboard"
-version = "2.2.0-beta.1"
+version = "2.2.0"
 dependencies = [
  "unvet-core",
 ]
 
 [[package]]
 name = "unvet-output-mouse"
-version = "2.2.0-beta.1"
+version = "2.2.0"
 dependencies = [
  "unvet-core",
 ]
 
 [[package]]
 name = "unvet-output-touch"
-version = "2.2.0-beta.1"
+version = "2.2.0"
 dependencies = [
  "unvet-core",
 ]

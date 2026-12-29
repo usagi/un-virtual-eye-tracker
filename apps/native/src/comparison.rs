@@ -629,12 +629,13 @@ fn export_release_media() {
  d.setup.update = Some(setup::Update::Available);
  save("update.png", &d, &mut r);
 
- // 6. hold.png (JA, UNMF/Z live, head +22°, eye -24°, view +56% Holding)
+ // 6. hold.png (JA, UNLink replay, head +22°, eye -24°, view +56% Holding)
  let mut h = make(InputSource::UnmfZ);
  h.style.language = "ja-JP";
  h.activate(Key::Mode(true));
  h.page = Page::Basic;
  let mut snap = app::get_runtime_snapshot(&h.state);
+ snap.active_center = Some([0., 0.]);
  snap.input_source = InputSource::UnmfZ;
  snap.input_connected = true;
  snap.active = true;
@@ -674,5 +675,11 @@ fn export_release_media() {
  h.panel.yaw = 56;
  h.panel.pitch = 0;
  h.panel.phase = Some(DrivingPhase::Holding);
+ h.original = h.panel.blend.clone();
+ h.saved = h.style;
+ assert!(h.panel.centered && !h.dirty());
  save("hold.png", &h, &mut r);
+ h.style.language = "en-US";
+ h.saved = h.style;
+ save("hold-en.png", &h, &mut r);
 }

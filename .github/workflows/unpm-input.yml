@@ -9,12 +9,12 @@ on:
         type: string
       tag:
         description: Approved UNPM release tag
-        default: 2.10.0
+        default: 2.12.1
         required: true
         type: string
       asset:
         description: Exact Windows x64 ZIP filename
-        default: un-packagemanager-2.10.0-windows-x86_64.zip
+        default: un-packagemanager-2.12.1-windows-x86_64.zip
         required: true
         type: string
 

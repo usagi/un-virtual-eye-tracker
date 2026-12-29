@@ -5364,7 +5364,7 @@ dependencies = [
 
 [[package]]
 name = "unvet-application"
-version = "2.2.0-beta.1"
+version = "2.2.0"
 dependencies = [
  "libc",
  "log",
@@ -5383,7 +5383,7 @@ dependencies = [
 
 [[package]]
 name = "unvet-cli"
-version = "2.2.0-beta.1"
+version = "2.2.0"
 dependencies = [
  "tracing",
  "un-motion-frame-zenoh",
@@ -5398,7 +5398,7 @@ dependencies = [
 
 [[package]]
 name = "unvet-config"
-version = "2.2.0-beta.1"
+version = "2.2.0"
 dependencies = [
  "serde",
  "toml 0.8.23",
@@ -5407,7 +5407,7 @@ dependencies = [
 
 [[package]]
 name = "unvet-core"
-version = "2.2.0-beta.1"
+version = "2.2.0"
 dependencies = [
  "thiserror 2.0.18",
  "tracing",
@@ -5438,14 +5438,14 @@ dependencies = [
 
 [[package]]
 name = "unvet-input-ifacialmocap"
-version = "2.2.0-beta.1"
+version = "2.2.0"
 dependencies = [
  "unvet-core",
 ]
 
 [[package]]
 name = "unvet-input-unmf-z"
-version = "2.2.0-beta.1"
+version = "2.2.0"
 dependencies = [
  "glam 0.27.0",
  "un-motion-frame",
@@ -5457,7 +5457,7 @@ dependencies = [
 
 [[package]]
 name = "unvet-input-vmc-osc"
-version = "2.2.0-beta.1"
+version = "2.2.0"
 dependencies = [
  "glam 0.30.10",
  "rosc",
@@ -5477,7 +5477,7 @@ dependencies = [
 
 [[package]]
 name = "unvet-output"
-version = "2.2.0-beta.1"
+version = "2.2.0"
 dependencies = [
  "unvet-config",
  "unvet-core",
@@ -5489,35 +5489,35 @@ dependencies = [
 
 [[package]]
 name = "unvet-output-ets2"
-version = "2.2.0-beta.1"
+version = "2.2.0"
 dependencies = [
  "unvet-core",
 ]
 
 [[package]]
 name = "unvet-output-keyboard"
-version = "2.2.0-beta.1"
+version = "2.2.0"
 dependencies = [
  "unvet-core",
 ]
 
 [[package]]
 name = "unvet-output-mouse"
-version = "2.2.0-beta.1"
+version = "2.2.0"
 dependencies = [
  "unvet-core",
 ]
 
 [[package]]
 name = "unvet-output-touch"
-version = "2.2.0-beta.1"
+version = "2.2.0"
 dependencies = [
  "unvet-core",
 ]
 
 [[package]]
 name = "unvet-ui"
-version = "2.2.0-beta.1"
+version = "2.2.0"
 dependencies = [
  "unvet-core",
 ]
@@ -6714,7 +6714,7 @@ checksum = "b9cc00251562a284751c9973bace760d86c0276c471b4be569fe6b068ee97a56"
 
 [[package]]
 name = "xtask"
-version = "2.2.0-beta.1"
+version = "2.2.0"
 dependencies = [
  "anyhow",
  "clap",

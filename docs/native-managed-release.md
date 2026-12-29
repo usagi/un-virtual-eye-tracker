@@ -40,7 +40,7 @@ managed.py は入力を先に照合し、一時ステージで package.py と xt
 
 ## R1 から正式版まで
 
-1. [UNPM 2.10.0 Windows x64](https://github.com/usagi/un-packagemanager/releases/download/2.10.0/un-packagemanager-2.10.0-windows-x86_64.zip) の ZIP の SHA-256 は 46c800ff33f24151ac3ddf518a77950ea0060b42e5c9739fc1aa02c93d44afac。公開前の同版候補は使用しない。本体は 2.10.0、crates.io の部品は un-packagemanager 2.3.0 と unpm-build 2.1.1 に固定する。apps/native/unpm.json の version、sdk_version、build_version は別々に照合する。apps/native/release_check.py --prepare ZIP --destination 新規入力先 で同梱2件を照合する。
+1. [UNPM 2.12.1 Windows x64](https://github.com/usagi/un-packagemanager/releases/download/2.12.1/un-packagemanager-2.12.1-windows-x86_64.zip) の ZIP の SHA-256 は 2b97a6c44e5dbb248fa455b08c83cedc2db675f838747817bde0a431a57f529e。公開前の同版候補は使用しない。本体は 2.12.1、crates.io の部品は un-packagemanager 2.3.0 と unpm-build 2.1.1 に固定する。apps/native/unpm.json の version、sdk_version、build_version は別々に照合する。apps/native/release_check.py --prepare ZIP --destination 新規入力先 で同梱2件を照合する。
 2. python -B -X utf8 apps/native/test_release_check.py と python -B -X utf8 apps/native/release_check.py を実行する。梱包後は後者に --package ZIPファイル名 を追加する。配布用 ZIP を再生成し権利表示・ハッシュ・実窓・更新・復旧を再照合する。旧 Web 版経路も別に検証する。2.1.0 からの同一フォルダー更新では旧 DLL の残留による次回更新拒否を必ず検査する。
 3. 承認済みソースで Prepare UNPM input に公開元 owner/repository、タグ、正確な ZIP 名を指定する。EXE と UNPM-NOTICES.md の両方が一つの ZIP に各1件必要。上流の構成が異なる場合は入力工程を見直す。実行元、コミット、成功と成果物を確認し、その run ID を Release Package の手動 native で先行検証する。タグ用の変数にも同じ ID を固定し、成果物の期限を確認する。
 4. クリーンな環境で版とタグ、最終 ZIP と SHA256SUMS を照合。隔離受入では未保存編集からの中止、DLL 使用中の失敗、再起動も含める。docs/releases/2.2.0 の画像と移行案内は、Release 本文では確定タグの絶対 URL に変換して確認する。

@@ -1,6 +1,6 @@
 # U.N. Virtual Eye Tracker
 
-Windows x64 / 2.2.0-beta.1。使い方は [取扱説明書](https://github.com/usagi/un-virtual-eye-tracker/blob/2.2.0-beta.1/docs/manual.ja.md)、English: [User Manual](https://github.com/usagi/un-virtual-eye-tracker/blob/2.2.0-beta.1/docs/manual.en.md)。
+Windows x64 / 2.2.0。使い方は [取扱説明書](https://github.com/usagi/un-virtual-eye-tracker/blob/2.2.0/docs/manual.ja.md)、English: [User Manual](https://github.com/usagi/un-virtual-eye-tracker/blob/2.2.0/docs/manual.en.md)。
 
 1. ゲームと UNVET を終了し、現在の UNVET フォルダーを丸ごと別の場所にコピーして保管してください。更新は元の場所に UNVET フォルダーの中身を上書きします。UNPM 管理下の版には上書きしないでください。
 2. UNM でカメラ追跡を開始し、unvet.exe を開きます。旧設定の上下反転について確認されたら、値をそのまま引き継ぐ場合は「いいえ」を選びます。「キャンセル」は保存せず終了します。

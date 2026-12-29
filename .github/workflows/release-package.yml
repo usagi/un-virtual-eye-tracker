@@ -49,8 +49,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $zip = 'un-packagemanager-2.10.0-windows-x86_64.zip'
-          gh release download 2.10.0 --repo usagi/un-packagemanager --pattern $zip --dir target/source
+          $zip = 'un-packagemanager-2.12.1-windows-x86_64.zip'
+          gh release download 2.12.1 --repo usagi/un-packagemanager --pattern $zip --dir target/source
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -B -X utf8 apps/native/release_check.py --prepare "target/source/$zip" --destination target/unpm-input
       - name: Verify manager inputs and public source contracts
