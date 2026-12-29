@@ -1,6 +1,7 @@
 schema = 1
 id = "unvet"
 name = "U.N. Virtual Eye Tracker"
+homepage = "https://usagi.network/software/un-virtual-eye-tracker/"
 
 [summary]
 ja = "顔の向きと視線でゲームの視点を操作"
